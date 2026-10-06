@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Activity,
   BarChart3,
@@ -10,81 +10,30 @@ import {
   Layers,
   Search,
   Sliders,
-  Sparkles,
   TrendingUp,
+  Zap,
 } from 'lucide-react';
-
-interface NumericStat {
-  count: number;
-  mean: number;
-  std: number;
-  min: number;
-  q25: number;
-  median: number;
-  q75: number;
-  max: number;
-}
-
-interface ModelMetrics {
-  model: string;
-  accuracy: number;
-  precision: number;
-  recall: number;
-  f1Score: number;
-  trainAccuracy: number;
-  testAccuracy: number;
-  gap: number;
-  status: string;
-  confusionMatrix: {
-    tn: number;
-    fp: number;
-    fn: number;
-    tp: number;
-  };
-}
-
-interface PipelineSummary {
-  totalRows: number;
-  totalColumns: number;
-  encodedColumns: number;
-  trainSamples: number;
-  testSamples: number;
-  missingTotalChargesBefore: number;
-  medianTotalChargesImputed: number;
-  churnDistribution: {
-    No: number;
-    Yes: number;
-    churnRate: number;
-  };
-  stats: {
-    tenure: NumericStat;
-    MonthlyCharges: NumericStat;
-    TotalCharges: NumericStat;
-  };
-  contractChurn: Record<string, { No: number; Yes: number }>;
-  internetChurn: Record<string, { No: number; Yes: number }>;
-  paymentChurn: Record<string, { No: number; Yes: number }>;
-  first5Rows: any[];
-  models: ModelMetrics[];
-  kTuning: { k: number; accuracy: number }[];
-}
+import {
+  BUNDLED_CUSTOMERS,
+  PIPELINE_SUMMARY,
+  PredictionInput,
+  PredictionOutput,
+  runFullPrediction,
+} from './data/pipelineData';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'overview' | 'eda' | 'evaluation' | 'simulator' | 'dataset'>('overview');
-  const [pipeline, setPipeline] = useState<PipelineSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const pipeline = PIPELINE_SUMMARY;
 
   // Dataset browser state
-  const [customers, setCustomers] = useState<any[]>([]);
-  const [totalCustomers, setTotalCustomers] = useState(0);
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const [churnFilter, setChurnFilter] = useState('ALL');
   const [contractFilter, setContractFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const pageSize = 12;
 
   // Simulator state
-  const [simForm, setSimForm] = useState({
+  const [simForm, setSimForm] = useState<PredictionInput>({
     tenure: 12,
     MonthlyCharges: 75.5,
     Contract: 'Month-to-month',
@@ -97,69 +46,58 @@ export default function App() {
     Partner: 'No',
     Dependents: 'No',
   });
-  const [predictionResult, setPredictionResult] = useState<any | null>(null);
-  const [predicting, setPredicting] = useState(false);
 
-  useEffect(() => {
-    fetch('/api/pipeline')
-      .then((r) => r.json())
-      .then((data) => {
-        setPipeline(data);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error('Failed to load pipeline:', err);
-        setLoading(false);
-      });
-  }, []);
+  // Client-side prediction result (instant, zero network latency)
+  const [predictionResult, setPredictionResult] = useState<PredictionOutput>(() =>
+    runFullPrediction({
+      tenure: 12,
+      MonthlyCharges: 75.5,
+      Contract: 'Month-to-month',
+      InternetService: 'Fiber optic',
+      OnlineSecurity: 'No',
+      TechSupport: 'No',
+      PaperlessBilling: 'Yes',
+      PaymentMethod: 'Electronic check',
+      SeniorCitizen: 0,
+      Partner: 'No',
+      Dependents: 'No',
+    })
+  );
 
-  useEffect(() => {
-    const params = new URLSearchParams({
-      page: String(page),
-      limit: '12',
-      churn: churnFilter,
-      contract: contractFilter,
-      search: searchQuery,
-    });
-    fetch(`/api/customers?${params.toString()}`)
-      .then((r) => r.json())
-      .then((data) => {
-        setCustomers(data.rows || []);
-        setTotalCustomers(data.total || 0);
-        setTotalPages(data.totalPages || 1);
-      });
-  }, [page, churnFilter, contractFilter, searchQuery]);
-
-  const runPrediction = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setPredicting(true);
-    try {
-      const res = await fetch('/api/predict', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(simForm),
-      });
-      const data = await res.json();
-      setPredictionResult(data);
-    } finally {
-      setPredicting(false);
-    }
+  const handleSimChange = <K extends keyof PredictionInput>(key: K, val: PredictionInput[K]) => {
+    const nextForm = { ...simForm, [key]: val };
+    setSimForm(nextForm);
+    // Instant live reactive inference
+    setPredictionResult(runFullPrediction(nextForm));
   };
 
-  useEffect(() => {
-    runPrediction();
-  }, []);
+  const runPrediction = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setPredictionResult(runFullPrediction(simForm));
+  };
 
-  if (loading || !pipeline) {
-    return (
-      <div className="min-h-screen bg-[#0f0f1a] text-[#e0e0ff] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-[#7b61ff] border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm text-[#aaaacc]">Loading Telco Customer Churn ML Pipeline...</p>
-        </div>
-      </div>
-    );
-  }
+  // Filtered dataset records (pure client-side)
+  const filteredCustomers = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return BUNDLED_CUSTOMERS.filter((r) => {
+      if (churnFilter !== 'ALL' && r.Churn !== churnFilter) return false;
+      if (contractFilter !== 'ALL' && r.Contract !== contractFilter) return false;
+      if (q) {
+        const matchesID = r.customerID.toLowerCase().includes(q);
+        const matchesPayment = r.PaymentMethod.toLowerCase().includes(q);
+        const matchesInternet = r.InternetService.toLowerCase().includes(q);
+        if (!matchesID && !matchesPayment && !matchesInternet) return false;
+      }
+      return true;
+    });
+  }, [churnFilter, contractFilter, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredCustomers.length / pageSize));
+  const currentPageSafe = Math.min(page, totalPages);
+  const pagedCustomers = useMemo(() => {
+    const start = (currentPageSafe - 1) * pageSize;
+    return filteredCustomers.slice(start, start + pageSize);
+  }, [filteredCustomers, currentPageSafe, pageSize]);
 
   return (
     <div className="min-h-screen bg-[#0f0f1a] text-[#e0e0ff] flex flex-col">
@@ -167,7 +105,7 @@ export default function App() {
       <header className="border-b border-[#2a2a4a] bg-[#1a1a2e]/90 sticky top-0 z-20 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
               <span className="p-2 rounded-lg bg-[#7b61ff]/20 border border-[#7b61ff]/40 text-[#7b61ff]">
                 <Activity className="w-5 h-5" />
               </span>
@@ -176,6 +114,9 @@ export default function App() {
               </h1>
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#00d4aa]/15 text-[#00d4aa] border border-[#00d4aa]/30 font-medium">
                 End-to-End ML Pipeline
+              </span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-[#7b61ff]/20 text-[#a892ff] border border-[#7b61ff]/30 font-medium flex items-center gap-1">
+                <Zap className="w-3 h-3 text-[#ffd166]" /> Instant Static SPA
               </span>
             </div>
             <p className="text-xs text-[#aaaacc] mt-1">
@@ -662,10 +603,9 @@ export default function App() {
                 </h2>
                 <button
                   type="submit"
-                  disabled={predicting}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#7b61ff] hover:bg-[#684de8] text-white text-xs font-semibold transition cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-[#7b61ff] hover:bg-[#684de8] text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1"
                 >
-                  {predicting ? 'Running...' : 'Predict Churn'}
+                  <Zap className="w-3.5 h-3.5" /> Predict Churn
                 </button>
               </div>
 
@@ -679,8 +619,8 @@ export default function App() {
                     min={0}
                     max={72}
                     value={simForm.tenure}
-                    onChange={(e) => setSimForm({ ...simForm, tenure: Number(e.target.value) })}
-                    className="w-full accent-[#7b61ff]"
+                    onChange={(e) => handleSimChange('tenure', Number(e.target.value))}
+                    className="w-full accent-[#7b61ff] cursor-pointer"
                   />
                 </div>
 
@@ -695,10 +635,8 @@ export default function App() {
                     max={120}
                     step={0.5}
                     value={simForm.MonthlyCharges}
-                    onChange={(e) =>
-                      setSimForm({ ...simForm, MonthlyCharges: Number(e.target.value) })
-                    }
-                    className="w-full accent-[#ff6b9d]"
+                    onChange={(e) => handleSimChange('MonthlyCharges', Number(e.target.value))}
+                    className="w-full accent-[#ff6b9d] cursor-pointer"
                   />
                 </div>
 
@@ -706,7 +644,7 @@ export default function App() {
                   <label className="block text-[#aaaacc] mb-1">Contract Type</label>
                   <select
                     value={simForm.Contract}
-                    onChange={(e) => setSimForm({ ...simForm, Contract: e.target.value })}
+                    onChange={(e) => handleSimChange('Contract', e.target.value)}
                     className="w-full bg-[#0f0f1a] border border-[#444466] rounded-lg px-2.5 py-2 text-[#e0e0ff]"
                   >
                     <option value="Month-to-month">Month-to-month</option>
@@ -719,7 +657,7 @@ export default function App() {
                   <label className="block text-[#aaaacc] mb-1">Internet Service</label>
                   <select
                     value={simForm.InternetService}
-                    onChange={(e) => setSimForm({ ...simForm, InternetService: e.target.value })}
+                    onChange={(e) => handleSimChange('InternetService', e.target.value)}
                     className="w-full bg-[#0f0f1a] border border-[#444466] rounded-lg px-2.5 py-2 text-[#e0e0ff]"
                   >
                     <option value="Fiber optic">Fiber optic</option>
@@ -732,7 +670,7 @@ export default function App() {
                   <label className="block text-[#aaaacc] mb-1">Payment Method</label>
                   <select
                     value={simForm.PaymentMethod}
-                    onChange={(e) => setSimForm({ ...simForm, PaymentMethod: e.target.value })}
+                    onChange={(e) => handleSimChange('PaymentMethod', e.target.value)}
                     className="w-full bg-[#0f0f1a] border border-[#444466] rounded-lg px-2.5 py-2 text-[#e0e0ff]"
                   >
                     <option value="Electronic check">Electronic check</option>
@@ -746,7 +684,7 @@ export default function App() {
                   <label className="block text-[#aaaacc] mb-1">Online Security</label>
                   <select
                     value={simForm.OnlineSecurity}
-                    onChange={(e) => setSimForm({ ...simForm, OnlineSecurity: e.target.value })}
+                    onChange={(e) => handleSimChange('OnlineSecurity', e.target.value)}
                     className="w-full bg-[#0f0f1a] border border-[#444466] rounded-lg px-2.5 py-2 text-[#e0e0ff]"
                   >
                     <option value="No">No</option>
@@ -758,7 +696,7 @@ export default function App() {
                   <label className="block text-[#aaaacc] mb-1">Tech Support</label>
                   <select
                     value={simForm.TechSupport}
-                    onChange={(e) => setSimForm({ ...simForm, TechSupport: e.target.value })}
+                    onChange={(e) => handleSimChange('TechSupport', e.target.value)}
                     className="w-full bg-[#0f0f1a] border border-[#444466] rounded-lg px-2.5 py-2 text-[#e0e0ff]"
                   >
                     <option value="No">No</option>
@@ -770,11 +708,35 @@ export default function App() {
                   <label className="block text-[#aaaacc] mb-1">Paperless Billing</label>
                   <select
                     value={simForm.PaperlessBilling}
-                    onChange={(e) => setSimForm({ ...simForm, PaperlessBilling: e.target.value })}
+                    onChange={(e) => handleSimChange('PaperlessBilling', e.target.value)}
                     className="w-full bg-[#0f0f1a] border border-[#444466] rounded-lg px-2.5 py-2 text-[#e0e0ff]"
                   >
                     <option value="Yes">Yes</option>
                     <option value="No">No</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[#aaaacc] mb-1">Senior Citizen</label>
+                  <select
+                    value={simForm.SeniorCitizen}
+                    onChange={(e) => handleSimChange('SeniorCitizen', Number(e.target.value))}
+                    className="w-full bg-[#0f0f1a] border border-[#444466] rounded-lg px-2.5 py-2 text-[#e0e0ff]"
+                  >
+                    <option value={0}>No (0)</option>
+                    <option value={1}>Yes (1)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[#aaaacc] mb-1">Partner</label>
+                  <select
+                    value={simForm.Partner}
+                    onChange={(e) => handleSimChange('Partner', e.target.value)}
+                    className="w-full bg-[#0f0f1a] border border-[#444466] rounded-lg px-2.5 py-2 text-[#e0e0ff]"
+                  >
+                    <option value="No">No</option>
+                    <option value="Yes">Yes</option>
                   </select>
                 </div>
               </div>
@@ -782,120 +744,118 @@ export default function App() {
 
             {/* Prediction Output */}
             <div className="lg:col-span-7 space-y-4">
-              {predictionResult && (
-                <>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Logistic Regression Card */}
-                    <div className="bg-[#1a1a2e] border border-[#444466] rounded-xl p-5">
-                      <div className="text-xs text-[#aaaacc] font-medium">
-                        Model 1: Logistic Regression
-                      </div>
-                      <div className="mt-2 flex items-baseline justify-between">
-                        <span
-                          className={`text-2xl font-bold ${
-                            predictionResult.logisticRegression.prediction === 'Yes'
-                              ? 'text-[#ff6b9d]'
-                              : 'text-[#00d4aa]'
-                          }`}
-                        >
-                          {predictionResult.logisticRegression.prediction === 'Yes'
-                            ? 'CHURN RISK'
-                            : 'NO CHURN'}
-                        </span>
-                        <span className="text-lg font-bold text-[#e0e0ff]">
-                          {predictionResult.logisticRegression.churnProbability}% prob
-                        </span>
-                      </div>
-                      <div className="w-full h-2.5 bg-[#0f0f1a] rounded-full overflow-hidden mt-3">
-                        <div
-                          style={{
-                            width: `${predictionResult.logisticRegression.churnProbability}%`,
-                          }}
-                          className={`h-full ${
-                            predictionResult.logisticRegression.prediction === 'Yes'
-                              ? 'bg-[#ff6b9d]'
-                              : 'bg-[#00d4aa]'
-                          }`}
-                        />
-                      </div>
-                    </div>
-
-                    {/* KNN k=11 Card */}
-                    <div className="bg-[#1a1a2e] border border-[#444466] rounded-xl p-5">
-                      <div className="text-xs text-[#aaaacc] font-medium">
-                        Model 2: K-Nearest Neighbors (k=11)
-                      </div>
-                      <div className="mt-2 flex items-baseline justify-between">
-                        <span
-                          className={`text-2xl font-bold ${
-                            predictionResult.knn.prediction === 'Yes'
-                              ? 'text-[#ff6b9d]'
-                              : 'text-[#00d4aa]'
-                          }`}
-                        >
-                          {predictionResult.knn.prediction === 'Yes' ? 'CHURN RISK' : 'NO CHURN'}
-                        </span>
-                        <span className="text-sm font-bold text-[#ffd166]">
-                          {predictionResult.knn.churnVotes} / 11 Neighbors Churned
-                        </span>
-                      </div>
-                      <div className="w-full h-2.5 bg-[#0f0f1a] rounded-full overflow-hidden mt-3">
-                        <div
-                          style={{ width: `${predictionResult.knn.churnProbability}%` }}
-                          className={`h-full ${
-                            predictionResult.knn.prediction === 'Yes'
-                              ? 'bg-[#ff6b9d]'
-                              : 'bg-[#00d4aa]'
-                          }`}
-                        />
-                      </div>
-                    </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Logistic Regression Card */}
+                <div className="bg-[#1a1a2e] border border-[#444466] rounded-xl p-5">
+                  <div className="text-xs text-[#aaaacc] font-medium flex items-center justify-between">
+                    <span>Model 1: Logistic Regression</span>
+                    <span className="text-[10px] text-[#00d4aa] font-mono">Real-Time In-Browser</span>
                   </div>
-
-                  {/* Nearest Neighbors Table from Real CSV */}
-                  <div className="bg-[#1a1a2e] border border-[#444466] rounded-xl p-5">
-                    <h3 className="text-xs font-bold text-[#ffd166] uppercase tracking-wider mb-3">
-                      Top 5 Closest Customers in Telco Dataset (KNN Euclidean Distance)
-                    </h3>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-xs text-left">
-                        <thead>
-                          <tr className="border-b border-[#444466] text-[#aaaacc]">
-                            <th className="py-2">Customer ID</th>
-                            <th className="py-2">Distance</th>
-                            <th className="py-2">Tenure</th>
-                            <th className="py-2">Monthly ($)</th>
-                            <th className="py-2">Contract</th>
-                            <th className="py-2">Actual Churn</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#2a2a4a]">
-                          {predictionResult.knn.nearestNeighbors.map((n: any) => (
-                            <tr key={n.customerID}>
-                              <td className="py-2 font-mono text-[#7b61ff]">{n.customerID}</td>
-                              <td className="py-2">{n.dist}</td>
-                              <td className="py-2">{n.tenure} mos</td>
-                              <td className="py-2">${n.MonthlyCharges}</td>
-                              <td className="py-2">{n.Contract}</td>
-                              <td className="py-2">
-                                <span
-                                  className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                                    n.churn === 'Yes'
-                                      ? 'bg-[#ff6b9d]/20 text-[#ff6b9d]'
-                                      : 'bg-[#00d4aa]/20 text-[#00d4aa]'
-                                  }`}
-                                >
-                                  {n.churn}
-                                </span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                  <div className="mt-2 flex items-baseline justify-between">
+                    <span
+                      className={`text-2xl font-bold ${
+                        predictionResult.logisticRegression.prediction === 'Yes'
+                          ? 'text-[#ff6b9d]'
+                          : 'text-[#00d4aa]'
+                      }`}
+                    >
+                      {predictionResult.logisticRegression.prediction === 'Yes'
+                        ? 'CHURN RISK'
+                        : 'NO CHURN'}
+                    </span>
+                    <span className="text-lg font-bold text-[#e0e0ff]">
+                      {predictionResult.logisticRegression.churnProbability}% prob
+                    </span>
                   </div>
-                </>
-              )}
+                  <div className="w-full h-2.5 bg-[#0f0f1a] rounded-full overflow-hidden mt-3">
+                    <div
+                      style={{
+                        width: `${predictionResult.logisticRegression.churnProbability}%`,
+                      }}
+                      className={`h-full transition-all duration-300 ${
+                        predictionResult.logisticRegression.prediction === 'Yes'
+                          ? 'bg-[#ff6b9d]'
+                          : 'bg-[#00d4aa]'
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                {/* KNN k=11 Card */}
+                <div className="bg-[#1a1a2e] border border-[#444466] rounded-xl p-5">
+                  <div className="text-xs text-[#aaaacc] font-medium flex items-center justify-between">
+                    <span>Model 2: K-Nearest Neighbors (k=11)</span>
+                    <span className="text-[10px] text-[#ffd166] font-mono">Euclidean Distance</span>
+                  </div>
+                  <div className="mt-2 flex items-baseline justify-between">
+                    <span
+                      className={`text-2xl font-bold ${
+                        predictionResult.knn.prediction === 'Yes'
+                          ? 'text-[#ff6b9d]'
+                          : 'text-[#00d4aa]'
+                      }`}
+                    >
+                      {predictionResult.knn.prediction === 'Yes' ? 'CHURN RISK' : 'NO CHURN'}
+                    </span>
+                    <span className="text-sm font-bold text-[#ffd166]">
+                      {predictionResult.knn.churnVotes} / 11 Neighbors Churned
+                    </span>
+                  </div>
+                  <div className="w-full h-2.5 bg-[#0f0f1a] rounded-full overflow-hidden mt-3">
+                    <div
+                      style={{ width: `${predictionResult.knn.churnProbability}%` }}
+                      className={`h-full transition-all duration-300 ${
+                        predictionResult.knn.prediction === 'Yes'
+                          ? 'bg-[#ff6b9d]'
+                          : 'bg-[#00d4aa]'
+                      }`}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Nearest Neighbors Table from Bundled Telco Dataset */}
+              <div className="bg-[#1a1a2e] border border-[#444466] rounded-xl p-5">
+                <h3 className="text-xs font-bold text-[#ffd166] uppercase tracking-wider mb-3">
+                  Top 5 Closest Customers in Telco Dataset (KNN Euclidean Distance)
+                </h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead>
+                      <tr className="border-b border-[#444466] text-[#aaaacc]">
+                        <th className="py-2">Customer ID</th>
+                        <th className="py-2">Distance</th>
+                        <th className="py-2">Tenure</th>
+                        <th className="py-2">Monthly ($)</th>
+                        <th className="py-2">Contract</th>
+                        <th className="py-2">Actual Churn</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#2a2a4a]">
+                      {predictionResult.knn.nearestNeighbors.map((n) => (
+                        <tr key={n.customerID}>
+                          <td className="py-2 font-mono text-[#7b61ff]">{n.customerID}</td>
+                          <td className="py-2">{n.dist}</td>
+                          <td className="py-2">{n.tenure} mos</td>
+                          <td className="py-2">${n.MonthlyCharges}</td>
+                          <td className="py-2">{n.Contract}</td>
+                          <td className="py-2">
+                            <span
+                              className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                                n.churn === 'Yes'
+                                  ? 'bg-[#ff6b9d]/20 text-[#ff6b9d]'
+                                  : 'bg-[#00d4aa]/20 text-[#00d4aa]'
+                              }`}
+                            >
+                              {n.churn}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -909,7 +869,7 @@ export default function App() {
                   <FileSpreadsheet className="w-4 h-4" /> WA_Fn-UseC_-Telco-Customer-Churn.csv
                 </h2>
                 <p className="text-xs text-[#aaaacc]">
-                  Showing {customers.length} of {totalCustomers.toLocaleString()} matching records
+                  Showing {pagedCustomers.length} of {filteredCustomers.length} filtered records ({pipeline.totalRows.toLocaleString()} total dataset rows)
                 </p>
               </div>
 
@@ -973,7 +933,7 @@ export default function App() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#2a2a4a]">
-                  {customers.map((c) => (
+                  {pagedCustomers.map((c) => (
                     <tr key={c.customerID} className="hover:bg-[#2a2a4a]/30">
                       <td className="py-2 px-2 font-mono text-[#7b61ff]">{c.customerID}</td>
                       <td className="py-2 px-2">{c.gender}</td>
@@ -1002,18 +962,18 @@ export default function App() {
 
             <div className="flex items-center justify-between pt-2 text-xs text-[#aaaacc]">
               <span>
-                Page {page} of {totalPages}
+                Page {currentPageSafe} of {totalPages}
               </span>
               <div className="flex gap-2">
                 <button
-                  disabled={page <= 1}
+                  disabled={currentPageSafe <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   className="px-3 py-1 rounded bg-[#0f0f1a] border border-[#444466] disabled:opacity-40 cursor-pointer"
                 >
                   Previous
                 </button>
                 <button
-                  disabled={page >= totalPages}
+                  disabled={currentPageSafe >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                   className="px-3 py-1 rounded bg-[#0f0f1a] border border-[#444466] disabled:opacity-40 cursor-pointer"
                 >

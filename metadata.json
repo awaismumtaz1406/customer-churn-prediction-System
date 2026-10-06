@@ -1,0 +1,5 @@
+{
+  "name": "Customer Churn Prediction System",
+  "description": "End-to-End Machine Learning Pipeline for Telco Customer Churn Prediction using Logistic Regression and K-Nearest Neighbors (KNN).",
+  "requestFramePermissions": []
+}

@@ -1,1 +1,20 @@
 @import "tailwindcss";
+:root{font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#172b3a;background:#f4f6f8;font-synthesis:none;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+.workspace-shell{display:grid;grid-template-columns:232px minmax(0,1fr)}
+.workspace-nav{position:sticky;top:0;height:100dvh;background:#132b36;color:#e8f1f3;padding:28px 18px;display:flex;flex-direction:column;gap:24px}
+.brand{display:flex;align-items:center;gap:10px;font-size:23px;letter-spacing:-1px;color:#fff}
+.brand svg{color:#6dd5c3}
+.nav-caption{font-size:10px;font-weight:700;letter-spacing:.13em;color:#829da7}
+.workspace-nav nav{display:grid;gap:6px}
+.workspace-nav button{display:flex;align-items:center;gap:12px;text-align:left;padding:12px;border-radius:6px;color:#c6d8de;font-size:14px;cursor:pointer}
+.workspace-nav button:hover,.workspace-nav button[aria-current]{background:#254650;color:white}
+.nav-note{margin-top:auto;font-size:12px;line-height:1.7;color:#a5bec6}
+.workspace-body{min-width:0}
+.workspace-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:24px 32px;background:white;border-bottom:1px solid #d7e0e6}
+.workspace-header h1{font-size:clamp(23px,3vw,32px);font-weight:650;letter-spacing:-.04em}
+.dataset-label{font-size:12px;color:#526575}
+.notice{border-left:3px solid #925c12;background:#fff8e8;padding:12px 16px;font-size:13px;color:#70460e}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #087e78;outline-offset:3px}
+@media(max-width:800px){.workspace-shell{grid-template-columns:1fr}.workspace-nav{position:static;height:auto;padding:16px;gap:12px}.workspace-nav nav{display:flex;flex-wrap:wrap}.workspace-nav button{padding:8px;font-size:12px}.nav-note{display:none}.workspace-header{padding:20px;align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

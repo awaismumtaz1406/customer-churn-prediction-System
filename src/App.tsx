@@ -84,6 +84,31 @@ export default function App() {
       setTrained(probabilities); setApiStatus('Trained model response for submitted profile');
     } catch { setApiStatus('Trained API unavailable. Prototype estimates are not trained predictions.'); }
   };
+  const [baseline, setBaseline] = useState<PredictionInput | null>(null);
+  const [analysis, setAnalysis] = useState<{profile: PredictionInput; contributions: {feature:string;log_odds:number}[]; probability:number} | null>(null);
+  const [comparison, setComparison] = useState<{baseline: Record<string,number>; alternative: Record<string,number>; delta: Record<string,number>} | null>(null);
+  const [analysisStatus, setAnalysisStatus] = useState('');
+  const [analysisBusy, setAnalysisBusy] = useState(false);
+  const analyze = async (mode: 'explain' | 'scenario') => {
+    const profile = {...simForm};
+    setAnalysisBusy(true); setAnalysisStatus('Requesting trained model analysis…');
+    setAnalysis(null); setComparison(null);
+    try {
+      const base = (import.meta as ImportMeta & {env: Record<string,string | undefined>}).env.VITE_ML_API_URL || '/ml-api';
+      const response = await fetch(base + '/' + mode, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(mode === 'explain' ? profile : {baseline, alternative:profile})});
+      if (!response.ok) throw new Error('Analysis request failed');
+      const data = await response.json();
+      if (mode === 'explain') {
+        if (!Array.isArray(data.contributions) || !data.contributions.every((c: {feature:string;log_odds:number}) => typeof c.feature === 'string' && Number.isFinite(c.log_odds)) || !Number.isFinite(data.probability) || data.probability < 0 || data.probability > 1) throw new Error('Invalid explanation');
+        setAnalysis({profile, contributions:data.contributions, probability:data.probability});
+      } else {
+        if (!['logistic','knn'].every(k => [data.baseline?.[k],data.alternative?.[k]].every(v => Number.isFinite(v) && v >= 0 && v <= 1) && Number.isFinite(data.delta?.[k]))) throw new Error('Invalid comparison');
+        setComparison(data);
+      }
+      setAnalysisStatus('Results for the submitted profile snapshot.');
+    } catch { setAnalysisStatus('Trained analysis unavailable. No prototype substitute is shown.'); }
+    finally { setAnalysisBusy(false); }
+  };
   const runPrediction = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setPredictionResult(runFullPrediction(simForm));
@@ -135,6 +160,19 @@ export default function App() {
       <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 flex-1 space-y-6">
         {activeTab === "simulator" && <p role="status" className="notice">Browser estimates below are legacy prototypes, separate from trained model results.</p>}
         {activeTab === 'simulator' && <section className="bg-white border rounded-xl p-4 space-y-2"><h2 className="font-semibold">Trained model inference</h2><button type="button" className="border rounded px-3 py-2" onClick={runTrainedPrediction}>Predict submitted profile</button><p role="status">{apiStatus}</p>{trained && <p>Logistic regression: {(trained.logistic*100).toFixed(1)}% · KNN: {(trained.knn*100).toFixed(1)}%</p>}</section>}
+        {activeTab === 'simulator' && <section className="bg-white border rounded-xl p-5 space-y-3">
+          <h2 className="font-semibold">Model explanations and scenario comparison</h2>
+          <p className="text-sm">Save a baseline, edit the profile below, then compare. Changes are model sensitivity estimates, not causal effects.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={analysisBusy} className="border rounded px-3 py-2" onClick={()=>analyze('explain')}>Explain current profile</button>
+            <button type="button" disabled={analysisBusy} className="border rounded px-3 py-2" onClick={()=>{setBaseline({...simForm});setComparison(null);setAnalysisStatus('Baseline saved. Edit the profile before comparing.');}}>Save baseline</button>
+            <button type="button" disabled={!baseline || analysisBusy} className="border rounded px-3 py-2 disabled:opacity-50" onClick={()=>analyze('scenario')}>Compare with baseline</button>
+          </div>
+          <p role="status">{analysisStatus}</p>
+          {baseline && <p className="text-xs">Saved baseline: {baseline.Contract}, {baseline.tenure} months, ${baseline.MonthlyCharges}/month.</p>}
+          {analysis && <div className="space-y-2"><p>Logistic regression: {(analysis.probability*100).toFixed(1)}% churn probability. Submitted contract: {analysis.profile.Contract}.</p><p className="text-xs">Largest absolute contributions to log-odds (not percentage points).</p>{[...analysis.contributions].sort((a,b)=>Math.abs(b.log_odds)-Math.abs(a.log_odds)).slice(0,8).map(c=><div key={c.feature}><div className="flex justify-between text-xs gap-2"><span>{c.feature}</span><span>{c.log_odds.toFixed(3)}</span></div><div className="h-2 bg-slate-100 rounded"><div className={c.log_odds>=0?'h-2 bg-rose-600 rounded':'h-2 bg-teal-600 rounded'} style={{width:Math.min(100,Math.abs(c.log_odds)/Math.max(...analysis.contributions.map(x=>Math.abs(x.log_odds)),0.001)*100)+'%'}}/></div></div>)}</div>}
+          {comparison && <div className="space-y-2">{['logistic','knn'].map(k=><p key={k}>{k === 'logistic'?'Logistic regression':'KNN'}: {(comparison.baseline[k]*100).toFixed(1)}% → {(comparison.alternative[k]*100).toFixed(1)}% ({(comparison.delta[k]*100).toFixed(1)} percentage points)</p>)}</div>}
+        </section>}
         <p className="text-xs text-[#526575]">Historical research metrics below are from the legacy experiment, not the new trained API.</p>
         {/* Top KPI Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

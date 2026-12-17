@@ -13,3 +13,9 @@ Verified milestones: 0/5 (0%). Initial UI commits exist but build and visual che
 Latest known UI commit: 6b7923410b1f108367401c4f3eb2d300427f193f. No verified test or deployment result yet.
 
 Next: inspect branch and CI configuration, establish build checks, implement real inference and connect UI. Preserve attribution and historical metrics labels. Authentication and database CRUD are not requirements of this read-only research application unless separately approved.
+
+## 2026-12-17 CI checkpoint
+- Existing PR #1 is open; canonical workflow is `.github/workflows/retainiq-ci.yml`.
+- Run 49964033116 failed at npm ci (missing lockfile); lint/build skipped.
+- Commit 6d22695effead50ba1ac2b14a23b625a25d35cbd adds npm install fallback until a lockfile can be generated and committed. Duplicate workflow created during discovery was removed.
+- Next: inspect new CI runs, fix TypeScript/build issues, generate lockfile, then implement ML API. No merge or deployment; 0/5 verified.

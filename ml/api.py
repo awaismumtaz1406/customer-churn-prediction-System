@@ -43,3 +43,41 @@ def metrics(request: Request):
 @app.post("/predict")
 def inference(profile: Profile, request: Request):
     return {"probabilities": predict(request.app.state.models, profile.model_dump()), "threshold": 0.5}
+
+
+class Scenario(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    baseline: Profile
+    alternative: Profile
+
+@app.post("/explain")
+def explain(profile: Profile, request: Request):
+    import pandas as pd
+    from .model import FEATURES
+    model = request.app.state.models["logistic"]
+    pre = model.named_steps["preprocess"]
+    classifier = model.named_steps["classifier"]
+    frame = pd.DataFrame([profile.model_dump()], columns=FEATURES)
+    transformed = pre.transform(frame)[0]
+    contributions = transformed * classifier.coef_[0]
+    return {
+        "intercept": float(classifier.intercept_[0]),
+        "log_odds": float(classifier.decision_function(pre.transform(frame))[0]),
+        "probability": float(model.predict_proba(frame)[0, 1]),
+        "contributions": [
+            {"feature": str(name), "log_odds": float(value)}
+            for name, value in zip(pre.get_feature_names_out(), contributions)
+        ],
+        "interpretation": "Additive model log-odds contributions, not causal effects."
+    }
+
+@app.post("/scenario")
+def scenario(comparison: Scenario, request: Request):
+    models = request.app.state.models
+    baseline = predict(models, comparison.baseline.model_dump())
+    alternative = predict(models, comparison.alternative.model_dump())
+    return {
+        "baseline": baseline, "alternative": alternative,
+        "delta": {name: alternative[name] - value for name, value in baseline.items()},
+        "interpretation": "Model sensitivity comparison, not a causal estimate or guaranteed outcome."
+    }

@@ -19,3 +19,8 @@ Next: inspect branch and CI configuration, establish build checks, implement rea
 - Run 49964033116 failed at npm ci (missing lockfile); lint/build skipped.
 - Commit 6d22695effead50ba1ac2b14a23b625a25d35cbd adds npm install fallback until a lockfile can be generated and committed. Duplicate workflow created during discovery was removed.
 - Next: inspect new CI runs, fix TypeScript/build issues, generate lockfile, then implement ML API. No merge or deployment; 0/5 verified.
+
+## Inference API checkpoint
+- Added ml/api.py with validated profile, startup training, health, metrics and prediction endpoints; pinned direct Python dependencies and integration test.
+- CI backend job added in 41f5a2bfa47fe3636d78896826c63263b80ec91c. Test results pending.
+- 0/5 fully verified. Next: inspect CI, fix failures, wire frontend to API, implement explanations and scenario comparison. No merge or deployment.

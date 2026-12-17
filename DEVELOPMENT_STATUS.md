@@ -24,3 +24,8 @@ Next: inspect branch and CI configuration, establish build checks, implement rea
 - Added ml/api.py with validated profile, startup training, health, metrics and prediction endpoints; pinned direct Python dependencies and integration test.
 - CI backend job added in 41f5a2bfa47fe3636d78896826c63263b80ec91c. Test results pending.
 - 0/5 fully verified. Next: inspect CI, fix failures, wire frontend to API, implement explanations and scenario comparison. No merge or deployment.
+
+## Frontend integration checkpoint
+- CI run 50005619813 passed frontend lint/build and backend pytest (commit 41f5a2bfa47fe3636d78896826c63263b80ec91c).
+- Commit cb9d9fe5d9f52787a771f5ee4b6521620c0dc8ea adds trained inference request UI with explicit error handling and legacy labels. New CI pending; API routing/configuration and browser integration still required.
+- Branch comparison before change: 14 ahead, 0 behind main. Open PR search returned no results; prior PR #1 status requires direct verification. No merge or deployment. 0/5 fully verified.

@@ -71,6 +71,19 @@ export default function App() {
     setPredictionResult(runFullPrediction(nextForm));
   };
 
+  const [trained, setTrained] = useState<{logistic:number;knn:number} | null>(null);
+  const [apiStatus, setApiStatus] = useState('Not requested');
+  const runTrainedPrediction = async () => {
+    setTrained(null); setApiStatus('Requesting trained models…');
+    try {
+      const base = (import.meta as ImportMeta & {env: Record<string,string | undefined>}).env.VITE_ML_API_URL || '/ml-api';
+      const response = await fetch(base + '/predict', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(simForm)});
+      if (!response.ok) throw new Error('Inference request failed');
+      const {probabilities} = await response.json();
+      if (!['logistic','knn'].every(k => typeof probabilities?.[k] === 'number' && probabilities[k] >= 0 && probabilities[k] <= 1)) throw new Error('Invalid response');
+      setTrained(probabilities); setApiStatus('Trained model response for submitted profile');
+    } catch { setApiStatus('Trained API unavailable. Prototype estimates are not trained predictions.'); }
+  };
   const runPrediction = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setPredictionResult(runFullPrediction(simForm));
@@ -120,7 +133,9 @@ export default function App() {
       <header className="workspace-header"><div><p className="nav-caption">CUSTOMER INTELLIGENCE</p><h1>{({overview:'Retention overview',dataset:'Customer directory',eda:'Risk explorer',simulator:'Prediction lab',evaluation:'Model performance'})[activeTab]}</h1></div><span className="dataset-label">Historical dataset · {pipeline.totalRows.toLocaleString()} records</span></header>
       {/* Main Content */}
       <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 flex-1 space-y-6">
-        {activeTab === "simulator" && <p role="status" className="notice">Prototype estimates only. This browser simulator is not connected to the trained Python models.</p>}
+        {activeTab === "simulator" && <p role="status" className="notice">Browser estimates below are legacy prototypes, separate from trained model results.</p>}
+        {activeTab === 'simulator' && <section className="bg-white border rounded-xl p-4 space-y-2"><h2 className="font-semibold">Trained model inference</h2><button type="button" className="border rounded px-3 py-2" onClick={runTrainedPrediction}>Predict submitted profile</button><p role="status">{apiStatus}</p>{trained && <p>Logistic regression: {(trained.logistic*100).toFixed(1)}% · KNN: {(trained.knn*100).toFixed(1)}%</p>}</section>}
+        <p className="text-xs text-[#526575]">Historical research metrics below are from the legacy experiment, not the new trained API.</p>
         {/* Top KPI Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div className="bg-[#ffffff] border border-[#d7e0e6] rounded-xl p-4">

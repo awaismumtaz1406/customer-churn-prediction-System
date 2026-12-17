@@ -29,3 +29,9 @@ Next: inspect branch and CI configuration, establish build checks, implement rea
 - CI run 50005619813 passed frontend lint/build and backend pytest (commit 41f5a2bfa47fe3636d78896826c63263b80ec91c).
 - Commit cb9d9fe5d9f52787a771f5ee4b6521620c0dc8ea adds trained inference request UI with explicit error handling and legacy labels. New CI pending; API routing/configuration and browser integration still required.
 - Branch comparison before change: 14 ahead, 0 behind main. Open PR search returned no results; prior PR #1 status requires direct verification. No merge or deployment. 0/5 fully verified.
+
+## Explainability checkpoint (2026-12-17)
+- CI run 50016030333 completed successfully for frontend integration commit cb9d9fe5d9f52787a771f5ee4b6521620c0dc8ea. PR #1 directly verified open; branch was 16 ahead and 0 behind main before changes.
+- Commit 35b92c4347737800e6f0d0f57c1c16082b5b3d12 adds /explain (additive logistic log-odds contributions) and /scenario (noncausal probability deltas for both models).
+- Commit 43df36eb4f7f3c3a40a30bd4e40e259fa1f4f798 adds reconstruction, scenario and invalid-input tests. CI observation: [{"id":50069922121,"status":"in_progress","conclusion":null}].
+- Still 0/5 fully verified. Next: verify new CI, connect explanation/scenario UI, full dataset analytics, API hosting and E2E. No merge or manual deployment.

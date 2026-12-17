@@ -35,3 +35,8 @@ Next: inspect branch and CI configuration, establish build checks, implement rea
 - Commit 35b92c4347737800e6f0d0f57c1c16082b5b3d12 adds /explain (additive logistic log-odds contributions) and /scenario (noncausal probability deltas for both models).
 - Commit 43df36eb4f7f3c3a40a30bd4e40e259fa1f4f798 adds reconstruction, scenario and invalid-input tests. CI observation: [{"id":50069922121,"status":"in_progress","conclusion":null}].
 - Still 0/5 fully verified. Next: verify new CI, connect explanation/scenario UI, full dataset analytics, API hosting and E2E. No merge or manual deployment.
+
+## Explanation UI checkpoint (2026-12-17)
+- CI 50069922121: frontend and backend jobs completed successfully. PR #1 open; branch 19 ahead, 0 behind main before changes.
+- Commit 020c2abf902798bad61ae657ee8c6eb10e429c54 connects explanation and scenario endpoints to Prediction Lab, with baseline snapshots, signed log-odds bars, probability deltas, and explicit noncausal labels. New CI observation: [].
+- 0/5 fully verified: browser checks, full dataset analytics, API routing and production release outstanding. No merge or manual deployment. Next: verify UI CI, add full dataset analytics and E2E coverage.

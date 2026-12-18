@@ -40,3 +40,9 @@ Next: inspect branch and CI configuration, establish build checks, implement rea
 - CI 50069922121: frontend and backend jobs completed successfully. PR #1 open; branch 19 ahead, 0 behind main before changes.
 - Commit 020c2abf902798bad61ae657ee8c6eb10e429c54 connects explanation and scenario endpoints to Prediction Lab, with baseline snapshots, signed log-odds bars, probability deltas, and explicit noncausal labels. New CI observation: [].
 - 0/5 fully verified: browser checks, full dataset analytics, API routing and production release outstanding. No merge or manual deployment. Next: verify UI CI, add full dataset analytics and E2E coverage.
+
+## Dataset analytics checkpoint (2026-12-18)
+- PR #1 verified open and mergeable, 21 ahead and 0 behind main before changes. CI #34 (50082838132) completed successfully for df87832a845b5c3f404f2b5db8400e9b5f61cc95.
+- 016e423c785380c2bbc8764b0d52b4c6531a0e89 adds full dataset aggregate analytics, validated contract/internet/churn filters and segment counts and observed churn rates. No customer identifiers returned.
+- 94af2fbd50e7ed5eb7c7e1713fc16d93584589bc adds integration assertions against source data, segment totals and filter validation. CI observation: [].
+- 0/5 fully verified. Next: verify analytics CI, connect analytics UI, API routing and browser E2E. No merge or manual deployment.

@@ -27,7 +27,10 @@ async def lifespan(app: FastAPI):
     default = root / filename
     if not default.exists():
         default = root / "public" / filename
-    app.state.models, app.state.metrics = train(Path(os.environ.get("CHURN_DATASET", str(default))))
+    import pandas as pd
+    dataset = Path(os.environ.get("CHURN_DATASET", str(default)))
+    app.state.models, app.state.metrics = train(dataset)
+    app.state.customers = pd.read_csv(dataset)
     yield
 
 app = FastAPI(title="RetainIQ inference", lifespan=lifespan)
@@ -80,4 +83,41 @@ def scenario(comparison: Scenario, request: Request):
         "baseline": baseline, "alternative": alternative,
         "delta": {name: alternative[name] - value for name, value in baseline.items()},
         "interpretation": "Model sensitivity comparison, not a causal estimate or guaranteed outcome."
+    }
+
+
+@app.get("/analytics")
+def analytics(
+    request: Request,
+    contract: Literal["Month-to-month", "One year", "Two year"] | None = None,
+    internet: Literal["DSL", "Fiber optic", "No"] | None = None,
+    churn: Literal["Yes", "No"] | None = None,
+):
+    """Descriptive statistics for observed dataset rows, not predictions."""
+    data = request.app.state.customers
+    selected = data
+    for column, value in [("Contract", contract), ("InternetService", internet), ("Churn", churn)]:
+        if value is not None:
+            selected = selected[selected[column] == value]
+
+    def summarize(frame):
+        count = len(frame)
+        churned = int(frame["Churn"].eq("Yes").sum())
+        return {
+            "customers": count,
+            "churned": churned,
+            "observed_churn_rate": churned / count if count else None,
+        }
+
+    segments = {}
+    for column in ["Contract", "InternetService", "PaymentMethod"]:
+        segments[column] = [
+            {"segment": str(name), **summarize(group)}
+            for name, group in selected.groupby(column, dropna=False)
+        ]
+    return {
+        "dataset_customers": len(data),
+        "summary": summarize(selected),
+        "segments": segments,
+        "interpretation": "Observed historical dataset statistics, not predicted risk or causal effects.",
     }

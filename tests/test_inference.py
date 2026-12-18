@@ -41,3 +41,23 @@ def test_explanation_and_scenario():
         for name in comparison["delta"]:
             assert math.isclose(comparison["delta"][name], comparison["alternative"][name] - comparison["baseline"][name])
         assert client.post("/scenario", json={"baseline": PROFILE, "alternative": {**PROFILE, "tenure": -1}}).status_code == 422
+
+
+def test_dataset_analytics():
+    with TestClient(app) as client:
+        result = client.get("/analytics")
+        assert result.status_code == 200
+        data = result.json()
+        source = app.state.customers
+        assert data["dataset_customers"] == len(source)
+        assert data["summary"]["customers"] == len(source)
+        assert data["summary"]["churned"] == int(source["Churn"].eq("Yes").sum())
+        for segments in data["segments"].values():
+            assert sum(s["customers"] for s in segments) == len(source)
+            assert sum(s["churned"] for s in segments) == data["summary"]["churned"]
+        filtered = client.get("/analytics", params={"contract": "Two year", "churn": "Yes"}).json()
+        expected = source[(source["Contract"] == "Two year") & (source["Churn"] == "Yes")]
+        assert filtered["summary"]["customers"] == len(expected)
+        assert filtered["summary"]["churned"] == len(expected)
+        assert filtered["summary"]["observed_churn_rate"] == (1.0 if len(expected) else None)
+        assert client.get("/analytics", params={"contract": "invalid"}).status_code == 422

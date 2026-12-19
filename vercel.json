@@ -5,7 +5,8 @@
   "functions": {
     "api/ml.py": {
       "includeFiles": "{ml/**,public/WA_Fn-UseC_-Telco-Customer-Churn.csv}",
-      "maxDuration": 60
+      "maxDuration": 60,
+      "excludeFiles": "{node_modules/**,dist/**,src/**,tests/**,.github/**,.git/**,.venv/**,public/**/*.png,public/**/*.jpg,public/**/*.svg,**/*.ipynb,**/__pycache__/**}"
     }
   },
   "rewrites": [

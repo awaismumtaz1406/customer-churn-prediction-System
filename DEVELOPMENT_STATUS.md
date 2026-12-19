@@ -55,3 +55,7 @@ Next: inspect branch and CI configuration, establish build checks, implement rea
 ## Release candidate checkpoint (2026-12-19)
 - Added Vercel Python entrypoint and public API routing, lazy serverless-safe initialization, local proxy, trained-only prediction workflow, threshold control, metrics display and routing tests.
 - Release candidate still requires green CI, preview API smoke tests, authorized merge and production verification. Do not mark the milestones verified until evidence is collected.
+
+## 2026-12-19 bundle optimization checkpoint
+- CI run 50508827385 succeeded on 1da1da34e76778e0481c5a87f0b56e5957169475; PR #1 open and mergeable. Vercel preview dpl_3HLtZT5h7EZC4sTLQ4sJtCgHE45o reports ERROR.
+- Separate test dependencies and exclude frontend artifacts from Python function bundle; preserve CSV and model code. New CI and preview verification pending. Production unchanged. Full milestone acceptance remains pending release verification.

@@ -1,0 +1,57 @@
+# RetainIQ delivery tracker
+
+Verified milestones: 0/5 (0%). Initial UI commits exist but build and visual checks remain outstanding.
+
+| Milestone | Status | Acceptance criteria |
+|---|---|---|
+| UI redesign | In progress | Responsive navigation, preserved workflows, browser smoke tests |
+| ML inference | Pending | Train-only preprocessing, validated API, real probabilities, integration tests |
+| Customer analytics | Pending | Full dataset filters, segment metrics, accurate labels |
+| Explainability | Pending | Model-derived contributions, scenario comparison, threshold analysis |
+| Quality and delivery | Pending | Unit/integration/E2E tests, green CI, docs, authorized merge, production smoke checks |
+
+Latest known UI commit: 6b7923410b1f108367401c4f3eb2d300427f193f. No verified test or deployment result yet.
+
+Next: inspect branch and CI configuration, establish build checks, implement real inference and connect UI. Preserve attribution and historical metrics labels. Authentication and database CRUD are not requirements of this read-only research application unless separately approved.
+
+## 2026-12-17 CI checkpoint
+- Existing PR #1 is open; canonical workflow is `.github/workflows/retainiq-ci.yml`.
+- Run 49964033116 failed at npm ci (missing lockfile); lint/build skipped.
+- Commit 6d22695effead50ba1ac2b14a23b625a25d35cbd adds npm install fallback until a lockfile can be generated and committed. Duplicate workflow created during discovery was removed.
+- Next: inspect new CI runs, fix TypeScript/build issues, generate lockfile, then implement ML API. No merge or deployment; 0/5 verified.
+
+## Inference API checkpoint
+- Added ml/api.py with validated profile, startup training, health, metrics and prediction endpoints; pinned direct Python dependencies and integration test.
+- CI backend job added in 41f5a2bfa47fe3636d78896826c63263b80ec91c. Test results pending.
+- 0/5 fully verified. Next: inspect CI, fix failures, wire frontend to API, implement explanations and scenario comparison. No merge or deployment.
+
+## Frontend integration checkpoint
+- CI run 50005619813 passed frontend lint/build and backend pytest (commit 41f5a2bfa47fe3636d78896826c63263b80ec91c).
+- Commit cb9d9fe5d9f52787a771f5ee4b6521620c0dc8ea adds trained inference request UI with explicit error handling and legacy labels. New CI pending; API routing/configuration and browser integration still required.
+- Branch comparison before change: 14 ahead, 0 behind main. Open PR search returned no results; prior PR #1 status requires direct verification. No merge or deployment. 0/5 fully verified.
+
+## Explainability checkpoint (2026-12-17)
+- CI run 50016030333 completed successfully for frontend integration commit cb9d9fe5d9f52787a771f5ee4b6521620c0dc8ea. PR #1 directly verified open; branch was 16 ahead and 0 behind main before changes.
+- Commit 35b92c4347737800e6f0d0f57c1c16082b5b3d12 adds /explain (additive logistic log-odds contributions) and /scenario (noncausal probability deltas for both models).
+- Commit 43df36eb4f7f3c3a40a30bd4e40e259fa1f4f798 adds reconstruction, scenario and invalid-input tests. CI observation: [{"id":50069922121,"status":"in_progress","conclusion":null}].
+- Still 0/5 fully verified. Next: verify new CI, connect explanation/scenario UI, full dataset analytics, API hosting and E2E. No merge or manual deployment.
+
+## Explanation UI checkpoint (2026-12-17)
+- CI 50069922121: frontend and backend jobs completed successfully. PR #1 open; branch 19 ahead, 0 behind main before changes.
+- Commit 020c2abf902798bad61ae657ee8c6eb10e429c54 connects explanation and scenario endpoints to Prediction Lab, with baseline snapshots, signed log-odds bars, probability deltas, and explicit noncausal labels. New CI observation: [].
+- 0/5 fully verified: browser checks, full dataset analytics, API routing and production release outstanding. No merge or manual deployment. Next: verify UI CI, add full dataset analytics and E2E coverage.
+
+## Dataset analytics checkpoint (2026-12-18)
+- PR #1 verified open and mergeable, 21 ahead and 0 behind main before changes. CI #34 (50082838132) completed successfully for df87832a845b5c3f404f2b5db8400e9b5f61cc95.
+- 016e423c785380c2bbc8764b0d52b4c6531a0e89 adds full dataset aggregate analytics, validated contract/internet/churn filters and segment counts and observed churn rates. No customer identifiers returned.
+- 94af2fbd50e7ed5eb7c7e1713fc16d93584589bc adds integration assertions against source data, segment totals and filter validation. CI observation: [].
+- 0/5 fully verified. Next: verify analytics CI, connect analytics UI, API routing and browser E2E. No merge or manual deployment.
+
+## Analytics UI checkpoint (2026-12-19)
+- PR #1 open and mergeable before changes; CI #40 (50205605771) passed for dacb54be6f86c4876eb5554c74b732bf06118aa9.
+- d2fbc0c70adf0fae7c2b64ae598f932e5100751d connects full dataset analytics to Customers with contract, internet and observed churn filters, segment tables, empty-rate handling and explicit API failure state. Bundled directory labeled as sample.
+- CI observation for UI commit: []. Browser verification and production API routing outstanding; 0/5 fully verified. No merge or deployment.
+
+## Release candidate checkpoint (2026-12-19)
+- Added Vercel Python entrypoint and public API routing, lazy serverless-safe initialization, local proxy, trained-only prediction workflow, threshold control, metrics display and routing tests.
+- Release candidate still requires green CI, preview API smoke tests, authorized merge and production verification. Do not mark the milestones verified until evidence is collected.

@@ -877,6 +877,7 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === 'dataset' && <DatasetAnalytics />}
         {/* TAB 5: DATASET EXPLORER */}
         {activeTab === 'dataset' && (
           <div className="bg-[#ffffff] border border-[#d7e0e6] rounded-xl p-5 space-y-4">
@@ -886,7 +887,7 @@ export default function App() {
                   <FileSpreadsheet className="w-4 h-4" /> WA_Fn-UseC_-Telco-Customer-Churn.csv
                 </h2>
                 <p className="text-xs text-[#526575]">
-                  Showing {pagedCustomers.length} of {filteredCustomers.length} filtered records ({pipeline.totalRows.toLocaleString()} total dataset rows)
+                  Bundled sample: showing {pagedCustomers.length} of {filteredCustomers.length} filtered sample records ({pipeline.totalRows.toLocaleString()} total dataset rows)
                 </p>
               </div>
 
@@ -1004,4 +1005,44 @@ export default function App() {
       </div>
     </div>
   );
+}
+
+type Segment = {customers:number; churned:number; observed_churn_rate:number|null};
+type Analytics = {dataset_customers:number; summary:Segment; segments:Record<string,(Segment & {segment:string})[]>};
+function DatasetAnalytics() {
+  const [contract,setContract] = useState('');
+  const [internet,setInternet] = useState('');
+  const [churn,setChurn] = useState('');
+  const [data,setData] = useState<Analytics|null>(null);
+  const [status,setStatus] = useState('Select filters and load analytics.');
+  const [busy,setBusy] = useState(false);
+  async function load() {
+    setBusy(true); setData(null); setStatus('Loading full dataset…');
+    try {
+      const params = new URLSearchParams();
+      if(contract) params.set('contract',contract);
+      if(internet) params.set('internet',internet);
+      if(churn) params.set('churn',churn);
+      const base = (import.meta as ImportMeta & {env: Record<string,string | undefined>}).env.VITE_ML_API_URL || '/ml-api';
+      const response = await fetch(base+'/analytics?'+params.toString());
+      if(!response.ok) throw new Error('Analytics request failed');
+      const result:Analytics = await response.json();
+      const valid = (s:Segment) => Number.isInteger(s.customers) && s.customers>=0 && Number.isInteger(s.churned) && s.churned>=0 && s.churned<=s.customers && (s.customers===0?s.observed_churn_rate===null:typeof s.observed_churn_rate==='number' && Math.abs(s.observed_churn_rate-s.churned/s.customers)<1e-8);
+      if(!Number.isInteger(result.dataset_customers)||!valid(result.summary)||!['Contract','InternetService','PaymentMethod'].every(k=>Array.isArray(result.segments[k])&&result.segments[k].every(valid))) throw new Error('Invalid analytics');
+      setData(result);setStatus('Historical observations for the submitted filters.');
+    } catch {setStatus('Full dataset analytics unavailable. No sample statistics substituted.');}
+    finally {setBusy(false);}
+  }
+  const rate=(s:Segment)=>s.observed_churn_rate===null?'Not applicable':(s.observed_churn_rate*100).toFixed(1)+'%';
+  return <section className="bg-white border rounded-xl p-5 space-y-4">
+    <h2 className="font-semibold">Full dataset analytics</h2>
+    <p className="text-sm">Observed historical churn, not predicted risk or causal effects. Filters here are independent of the sample directory.</p>
+    <div className="flex flex-wrap gap-3 items-end">
+      {([{label:'Contract',value:contract,set:setContract,options:['Month-to-month','One year','Two year']},{label:'Internet service',value:internet,set:setInternet,options:['DSL','Fiber optic','No']},{label:'Observed churn',value:churn,set:setChurn,options:['Yes','No']}]).map(filter=><label key={filter.label} className="flex flex-col gap-1 text-sm">{filter.label}<select disabled={busy} className="border rounded p-2" value={filter.value} onChange={e=>{filter.set(e.target.value);setData(null);setStatus('Filters changed. Load analytics to refresh.');}}><option value="">All</option>{filter.options.map(v=><option key={v}>{v}</option>)}</select></label>)}
+      <button disabled={busy} type="button" className="border rounded p-2" onClick={load}>Load analytics</button>
+    </div>
+    <p role="status">{status}</p>
+    {data && <><p className="font-medium">{data.summary.customers.toLocaleString()} of {data.dataset_customers.toLocaleString()} customers · {data.summary.churned.toLocaleString()} churned · {rate(data.summary)} observed churn</p>
+    {Object.entries(data.segments).map(([name,rows])=><div key={name} className="overflow-x-auto"><h3 className="font-medium">{name}</h3><table className="w-full text-sm text-left"><thead><tr><th>Segment</th><th>Customers</th><th>Churned</th><th>Observed churn</th></tr></thead><tbody>{rows.map(s=><tr key={s.segment} className="border-t"><td className="py-2">{s.segment}</td><td>{s.customers}</td><td>{s.churned}</td><td>{rate(s)}</td></tr>)}</tbody></table></div>)}</>}
+  </section>;
 }

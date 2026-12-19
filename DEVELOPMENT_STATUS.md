@@ -46,3 +46,8 @@ Next: inspect branch and CI configuration, establish build checks, implement rea
 - 016e423c785380c2bbc8764b0d52b4c6531a0e89 adds full dataset aggregate analytics, validated contract/internet/churn filters and segment counts and observed churn rates. No customer identifiers returned.
 - 94af2fbd50e7ed5eb7c7e1713fc16d93584589bc adds integration assertions against source data, segment totals and filter validation. CI observation: [].
 - 0/5 fully verified. Next: verify analytics CI, connect analytics UI, API routing and browser E2E. No merge or manual deployment.
+
+## Analytics UI checkpoint (2026-12-19)
+- PR #1 open and mergeable before changes; CI #40 (50205605771) passed for dacb54be6f86c4876eb5554c74b732bf06118aa9.
+- d2fbc0c70adf0fae7c2b64ae598f932e5100751d connects full dataset analytics to Customers with contract, internet and observed churn filters, segment tables, empty-rate handling and explicit API failure state. Bundled directory labeled as sample.
+- CI observation for UI commit: []. Browser verification and production API routing outstanding; 0/5 fully verified. No merge or deployment.

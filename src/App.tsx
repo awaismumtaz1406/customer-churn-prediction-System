@@ -17,8 +17,6 @@ import {
   BUNDLED_CUSTOMERS,
   PIPELINE_SUMMARY,
   PredictionInput,
-  PredictionOutput,
-  runFullPrediction,
 } from './data/pipelineData';
 
 export default function App() {
@@ -47,42 +45,34 @@ export default function App() {
     Dependents: 'No',
   });
 
-  // Client-side prediction result (instant, zero network latency)
-  const [predictionResult, setPredictionResult] = useState<PredictionOutput>(() =>
-    runFullPrediction({
-      tenure: 12,
-      MonthlyCharges: 75.5,
-      Contract: 'Month-to-month',
-      InternetService: 'Fiber optic',
-      OnlineSecurity: 'No',
-      TechSupport: 'No',
-      PaperlessBilling: 'Yes',
-      PaymentMethod: 'Electronic check',
-      SeniorCitizen: 0,
-      Partner: 'No',
-      Dependents: 'No',
-    })
-  );
-
   const handleSimChange = <K extends keyof PredictionInput>(key: K, val: PredictionInput[K]) => {
-    const nextForm = { ...simForm, [key]: val };
-    setSimForm(nextForm);
-    // Instant live reactive inference
-    setPredictionResult(runFullPrediction(nextForm));
+    setSimForm(previous => {
+      const next = { ...previous, [key]: val };
+      if (key === 'InternetService') {
+        next.OnlineSecurity = val === 'No' ? 'No internet service' : 'No';
+        next.TechSupport = val === 'No' ? 'No internet service' : 'No';
+      }
+      return next;
+    });
   };
 
   const [trained, setTrained] = useState<{logistic:number;knn:number} | null>(null);
+  const [submitted, setSubmitted] = useState<PredictionInput|null>(null);
+  const [predictionBusy, setPredictionBusy] = useState(false);
+  const [threshold, setThreshold] = useState(50);
   const [apiStatus, setApiStatus] = useState('Not requested');
   const runTrainedPrediction = async () => {
-    setTrained(null); setApiStatus('Requesting trained models…');
+    const profile = {...simForm};
+    setPredictionBusy(true); setTrained(null); setApiStatus('Requesting trained models…');
     try {
       const base = (import.meta as ImportMeta & {env: Record<string,string | undefined>}).env.VITE_ML_API_URL || '/ml-api';
-      const response = await fetch(base + '/predict', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(simForm)});
+      const response = await fetch(base + '/predict', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(profile)});
       if (!response.ok) throw new Error('Inference request failed');
       const {probabilities} = await response.json();
       if (!['logistic','knn'].every(k => typeof probabilities?.[k] === 'number' && probabilities[k] >= 0 && probabilities[k] <= 1)) throw new Error('Invalid response');
-      setTrained(probabilities); setApiStatus('Trained model response for submitted profile');
-    } catch { setApiStatus('Trained API unavailable. Prototype estimates are not trained predictions.'); }
+      setTrained(probabilities); setSubmitted(profile); setApiStatus('Trained model response for submitted profile');
+    } catch { setApiStatus('Trained API unavailable. Please retry. No estimated result is substituted.'); }
+    finally { setPredictionBusy(false); }
   };
   const [baseline, setBaseline] = useState<PredictionInput | null>(null);
   const [analysis, setAnalysis] = useState<{profile: PredictionInput; contributions: {feature:string;log_odds:number}[]; probability:number} | null>(null);
@@ -109,11 +99,6 @@ export default function App() {
     } catch { setAnalysisStatus('Trained analysis unavailable. No prototype substitute is shown.'); }
     finally { setAnalysisBusy(false); }
   };
-  const runPrediction = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setPredictionResult(runFullPrediction(simForm));
-  };
-
   // Filtered dataset records (pure client-side)
   const filteredCustomers = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -158,24 +143,10 @@ export default function App() {
       <header className="workspace-header"><div><p className="nav-caption">CUSTOMER INTELLIGENCE</p><h1>{({overview:'Retention overview',dataset:'Customer directory',eda:'Risk explorer',simulator:'Prediction lab',evaluation:'Model performance'})[activeTab]}</h1></div><span className="dataset-label">Historical dataset · {pipeline.totalRows.toLocaleString()} records</span></header>
       {/* Main Content */}
       <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 flex-1 space-y-6">
-        {activeTab === "simulator" && <p role="status" className="notice">Browser estimates below are legacy prototypes, separate from trained model results.</p>}
-        {activeTab === 'simulator' && <section className="bg-white border rounded-xl p-4 space-y-2"><h2 className="font-semibold">Trained model inference</h2><button type="button" className="border rounded px-3 py-2" onClick={runTrainedPrediction}>Predict submitted profile</button><p role="status">{apiStatus}</p>{trained && <p>Logistic regression: {(trained.logistic*100).toFixed(1)}% · KNN: {(trained.knn*100).toFixed(1)}%</p>}</section>}
-        {activeTab === 'simulator' && <section className="bg-white border rounded-xl p-5 space-y-3">
-          <h2 className="font-semibold">Model explanations and scenario comparison</h2>
-          <p className="text-sm">Save a baseline, edit the profile below, then compare. Changes are model sensitivity estimates, not causal effects.</p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={analysisBusy} className="border rounded px-3 py-2" onClick={()=>analyze('explain')}>Explain current profile</button>
-            <button type="button" disabled={analysisBusy} className="border rounded px-3 py-2" onClick={()=>{setBaseline({...simForm});setComparison(null);setAnalysisStatus('Baseline saved. Edit the profile before comparing.');}}>Save baseline</button>
-            <button type="button" disabled={!baseline || analysisBusy} className="border rounded px-3 py-2 disabled:opacity-50" onClick={()=>analyze('scenario')}>Compare with baseline</button>
-          </div>
-          <p role="status">{analysisStatus}</p>
-          {baseline && <p className="text-xs">Saved baseline: {baseline.Contract}, {baseline.tenure} months, ${baseline.MonthlyCharges}/month.</p>}
-          {analysis && <div className="space-y-2"><p>Logistic regression: {(analysis.probability*100).toFixed(1)}% churn probability. Submitted contract: {analysis.profile.Contract}.</p><p className="text-xs">Largest absolute contributions to log-odds (not percentage points).</p>{[...analysis.contributions].sort((a,b)=>Math.abs(b.log_odds)-Math.abs(a.log_odds)).slice(0,8).map(c=><div key={c.feature}><div className="flex justify-between text-xs gap-2"><span>{c.feature}</span><span>{c.log_odds.toFixed(3)}</span></div><div className="h-2 bg-slate-100 rounded"><div className={c.log_odds>=0?'h-2 bg-rose-600 rounded':'h-2 bg-teal-600 rounded'} style={{width:Math.min(100,Math.abs(c.log_odds)/Math.max(...analysis.contributions.map(x=>Math.abs(x.log_odds)),0.001)*100)+'%'}}/></div></div>)}</div>}
-          {comparison && <div className="space-y-2">{['logistic','knn'].map(k=><p key={k}>{k === 'logistic'?'Logistic regression':'KNN'}: {(comparison.baseline[k]*100).toFixed(1)}% → {(comparison.alternative[k]*100).toFixed(1)}% ({(comparison.delta[k]*100).toFixed(1)} percentage points)</p>)}</div>}
-        </section>}
-        <p className="text-xs text-[#526575]">Historical research metrics below are from the legacy experiment, not the new trained API.</p>
+        {activeTab !== 'simulator' && <p className="text-xs text-[#526575]">Historical research metrics below are from the legacy experiment, not the new trained API.</p>}
+        {(activeTab === 'overview' || activeTab === 'evaluation') && <TrainedMetrics />}
         {/* Top KPI Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        {activeTab !== "simulator" && <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div className="bg-[#ffffff] border border-[#d7e0e6] rounded-xl p-4">
             <span className="text-xs text-[#526575]">Total Customers</span>
             <div className="text-2xl font-bold text-[#172b3a] mt-1">
@@ -218,6 +189,7 @@ export default function App() {
           </div>
         </div>
 
+        }
         {/* TAB 1: OVERVIEW & PIPELINE STEPS */}
         {activeTab === 'overview' && (
           <div className="space-y-6">
@@ -611,7 +583,7 @@ export default function App() {
         {activeTab === 'simulator' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <form
-              onSubmit={runPrediction}
+              onSubmit={e=>{e.preventDefault();void runTrainedPrediction();}}
               className="lg:col-span-5 bg-[#ffffff] border border-[#d7e0e6] rounded-xl p-5 space-y-4"
             >
               <div className="flex items-center justify-between">
@@ -620,9 +592,10 @@ export default function App() {
                 </h2>
                 <button
                   type="submit"
+                  disabled={predictionBusy}
                   className="px-3.5 py-1.5 rounded-lg bg-[#087e78] hover:bg-[#08665f] text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1"
                 >
-                  <Zap className="w-3.5 h-3.5" /> Predict Churn
+                  <Zap className="w-3.5 h-3.5" /> {predictionBusy ? "Predicting…" : "Predict churn"}
                 </button>
               </div>
 
@@ -632,6 +605,7 @@ export default function App() {
                     Tenure (Months): <strong className="text-[#172b3a]">{simForm.tenure}</strong>
                   </label>
                   <input
+                    aria-label="Tenure in months"
                     type="range"
                     min={0}
                     max={72}
@@ -647,6 +621,7 @@ export default function App() {
                     <strong className="text-[#172b3a]">${simForm.MonthlyCharges}</strong>
                   </label>
                   <input
+                    aria-label="Monthly charges"
                     type="range"
                     min={18}
                     max={120}
@@ -660,6 +635,7 @@ export default function App() {
                 <div>
                   <label className="block text-[#526575] mb-1">Contract Type</label>
                   <select
+                    aria-label="Contract type"
                     value={simForm.Contract}
                     onChange={(e) => handleSimChange('Contract', e.target.value)}
                     className="w-full bg-[#f4f6f8] border border-[#d7e0e6] rounded-lg px-2.5 py-2 text-[#172b3a]"
@@ -673,6 +649,7 @@ export default function App() {
                 <div>
                   <label className="block text-[#526575] mb-1">Internet Service</label>
                   <select
+                    aria-label="Internet service"
                     value={simForm.InternetService}
                     onChange={(e) => handleSimChange('InternetService', e.target.value)}
                     className="w-full bg-[#f4f6f8] border border-[#d7e0e6] rounded-lg px-2.5 py-2 text-[#172b3a]"
@@ -686,6 +663,7 @@ export default function App() {
                 <div>
                   <label className="block text-[#526575] mb-1">Payment Method</label>
                   <select
+                    aria-label="Payment method"
                     value={simForm.PaymentMethod}
                     onChange={(e) => handleSimChange('PaymentMethod', e.target.value)}
                     className="w-full bg-[#f4f6f8] border border-[#d7e0e6] rounded-lg px-2.5 py-2 text-[#172b3a]"
@@ -700,30 +678,31 @@ export default function App() {
                 <div>
                   <label className="block text-[#526575] mb-1">Online Security</label>
                   <select
+                    aria-label="Online security"
                     value={simForm.OnlineSecurity}
                     onChange={(e) => handleSimChange('OnlineSecurity', e.target.value)}
                     className="w-full bg-[#f4f6f8] border border-[#d7e0e6] rounded-lg px-2.5 py-2 text-[#172b3a]"
                   >
-                    <option value="No">No</option>
-                    <option value="Yes">Yes</option>
+                    {simForm.InternetService === "No" ? <option value="No internet service">No internet service</option> : <><option value="No">No</option><option value="Yes">Yes</option></> }
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-[#526575] mb-1">Tech Support</label>
                   <select
+                    aria-label="Tech support"
                     value={simForm.TechSupport}
                     onChange={(e) => handleSimChange('TechSupport', e.target.value)}
                     className="w-full bg-[#f4f6f8] border border-[#d7e0e6] rounded-lg px-2.5 py-2 text-[#172b3a]"
                   >
-                    <option value="No">No</option>
-                    <option value="Yes">Yes</option>
+                    {simForm.InternetService === "No" ? <option value="No internet service">No internet service</option> : <><option value="No">No</option><option value="Yes">Yes</option></> }
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-[#526575] mb-1">Paperless Billing</label>
                   <select
+                    aria-label="Paperless billing"
                     value={simForm.PaperlessBilling}
                     onChange={(e) => handleSimChange('PaperlessBilling', e.target.value)}
                     className="w-full bg-[#f4f6f8] border border-[#d7e0e6] rounded-lg px-2.5 py-2 text-[#172b3a]"
@@ -736,6 +715,7 @@ export default function App() {
                 <div>
                   <label className="block text-[#526575] mb-1">Senior Citizen</label>
                   <select
+                    aria-label="Senior citizen"
                     value={simForm.SeniorCitizen}
                     onChange={(e) => handleSimChange('SeniorCitizen', Number(e.target.value))}
                     className="w-full bg-[#f4f6f8] border border-[#d7e0e6] rounded-lg px-2.5 py-2 text-[#172b3a]"
@@ -748,6 +728,7 @@ export default function App() {
                 <div>
                   <label className="block text-[#526575] mb-1">Partner</label>
                   <select
+                    aria-label="Partner"
                     value={simForm.Partner}
                     onChange={(e) => handleSimChange('Partner', e.target.value)}
                     className="w-full bg-[#f4f6f8] border border-[#d7e0e6] rounded-lg px-2.5 py-2 text-[#172b3a]"
@@ -756,127 +737,44 @@ export default function App() {
                     <option value="Yes">Yes</option>
                   </select>
                 </div>
+                <label className="block text-[#526575]">Dependents
+                  <select aria-label="Dependents" value={simForm.Dependents} onChange={e=>handleSimChange('Dependents',e.target.value)} className="w-full bg-[#f4f6f8] border border-[#d7e0e6] rounded-lg px-2.5 py-2"><option>No</option><option>Yes</option></select>
+                </label>
               </div>
             </form>
 
-            {/* Prediction Output */}
-            <div className="lg:col-span-7 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Logistic Regression Card */}
-                <div className="bg-[#ffffff] border border-[#d7e0e6] rounded-xl p-5">
-                  <div className="text-xs text-[#526575] font-medium flex items-center justify-between">
-                    <span>Model 1: Logistic Regression</span>
-                    <span className="text-[10px] text-[#087e78] font-mono">Prototype estimate</span>
-                  </div>
-                  <div className="mt-2 flex items-baseline justify-between">
-                    <span
-                      className={`text-2xl font-bold ${
-                        predictionResult.logisticRegression.prediction === 'Yes'
-                          ? 'text-[#b4233a]'
-                          : 'text-[#087e78]'
-                      }`}
-                    >
-                      {predictionResult.logisticRegression.prediction === 'Yes'
-                        ? 'CHURN RISK'
-                        : 'NO CHURN'}
-                    </span>
-                    <span className="text-lg font-bold text-[#172b3a]">
-                      {predictionResult.logisticRegression.churnProbability}% prob
-                    </span>
-                  </div>
-                  <div className="w-full h-2.5 bg-[#f4f6f8] rounded-full overflow-hidden mt-3">
-                    <div
-                      style={{
-                        width: `${predictionResult.logisticRegression.churnProbability}%`,
-                      }}
-                      className={`h-full transition-all duration-300 ${
-                        predictionResult.logisticRegression.prediction === 'Yes'
-                          ? 'bg-[#b4233a]'
-                          : 'bg-[#087e78]'
-                      }`}
-                    />
-                  </div>
-                </div>
-
-                {/* KNN k=11 Card */}
-                <div className="bg-[#ffffff] border border-[#d7e0e6] rounded-xl p-5">
-                  <div className="text-xs text-[#526575] font-medium flex items-center justify-between">
-                    <span>Model 2: K-Nearest Neighbors (k=11)</span>
-                    <span className="text-[10px] text-[#925c12] font-mono">Prototype distance</span>
-                  </div>
-                  <div className="mt-2 flex items-baseline justify-between">
-                    <span
-                      className={`text-2xl font-bold ${
-                        predictionResult.knn.prediction === 'Yes'
-                          ? 'text-[#b4233a]'
-                          : 'text-[#087e78]'
-                      }`}
-                    >
-                      {predictionResult.knn.prediction === 'Yes' ? 'CHURN RISK' : 'NO CHURN'}
-                    </span>
-                    <span className="text-sm font-bold text-[#925c12]">
-                      {predictionResult.knn.churnVotes} / 11 Neighbors Churned
-                    </span>
-                  </div>
-                  <div className="w-full h-2.5 bg-[#f4f6f8] rounded-full overflow-hidden mt-3">
-                    <div
-                      style={{ width: `${predictionResult.knn.churnProbability}%` }}
-                      className={`h-full transition-all duration-300 ${
-                        predictionResult.knn.prediction === 'Yes'
-                          ? 'bg-[#b4233a]'
-                          : 'bg-[#087e78]'
-                      }`}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Nearest Neighbors Table from Bundled Telco Dataset */}
-              <div className="bg-[#ffffff] border border-[#d7e0e6] rounded-xl p-5">
-                <h3 className="text-xs font-bold text-[#925c12] uppercase tracking-wider mb-3">
-                  Top 5 Closest Customers in Telco Dataset (KNN Euclidean Distance)
-                </h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left">
-                    <thead>
-                      <tr className="border-b border-[#d7e0e6] text-[#526575]">
-                        <th className="py-2">Customer ID</th>
-                        <th className="py-2">Distance</th>
-                        <th className="py-2">Tenure</th>
-                        <th className="py-2">Monthly ($)</th>
-                        <th className="py-2">Contract</th>
-                        <th className="py-2">Actual Churn</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#e4eaee]">
-                      {predictionResult.knn.nearestNeighbors.map((n) => (
-                        <tr key={n.customerID}>
-                          <td className="py-2 font-mono text-[#087e78]">{n.customerID}</td>
-                          <td className="py-2">{n.dist}</td>
-                          <td className="py-2">{n.tenure} mos</td>
-                          <td className="py-2">${n.MonthlyCharges}</td>
-                          <td className="py-2">{n.Contract}</td>
-                          <td className="py-2">
-                            <span
-                              className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                                n.churn === 'Yes'
-                                  ? 'bg-[#b4233a]/20 text-[#b4233a]'
-                                  : 'bg-[#087e78]/20 text-[#087e78]'
-                              }`}
-                            >
-                              {n.churn}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
+            <section className="lg:col-span-7 bg-white border border-[#d7e0e6] rounded-xl p-5 space-y-5">
+              <h2 className="font-semibold">Trained model results</h2>
+              <p role="status" className="text-sm text-[#526575]">{apiStatus}</p>
+              {trained && submitted && <>
+                {JSON.stringify(submitted) !== JSON.stringify(simForm) && <p className="notice">Profile edited. Predict again to refresh these results.</p>}
+                <p className="text-sm text-[#526575]">Submitted profile: {submitted.Contract}, {submitted.tenure} months, ${submitted.MonthlyCharges}/month.</p>
+                <label className="block text-sm">Decision threshold: <strong>{threshold}%</strong>
+                  <input aria-label="Decision threshold" type="range" min={10} max={90} step={5} value={threshold} onChange={e=>setThreshold(Number(e.target.value))} className="block w-full accent-[#087e78]"/>
+                </label>
+                {(['logistic','knn'] as const).map(key=><div key={key} className="risk-result">
+                  <p>{key==='logistic'?'Logistic regression':'K-nearest neighbors (k=11)'}</p>
+                  <div className="flex items-center justify-between gap-3"><strong className="text-3xl">{(trained[key]*100).toFixed(1)}%</strong><span className={trained[key]*100>=threshold?'text-[#b4233a] font-medium':'text-[#087e78] font-medium'}>{trained[key]*100>=threshold?'Above threshold':'Below threshold'}</span></div>
+                  <div className="risk-track"><div style={{width:trained[key]*100+'%',background:trained[key]*100>=threshold?'#b4233a':'#087e78'}}/><span style={{left:threshold+'%'}}/></div>
+                </div>)}
+                <p className="text-xs text-[#526575]">The threshold changes the decision, not the probability. This is a research model, not a guaranteed outcome.</p>
+              </>}
+            </section>
           </div>
         )}
-
+        {activeTab === 'simulator' && <section className="bg-white border rounded-xl p-5 space-y-3">
+          <h2 className="font-semibold">Model explanations and scenario comparison</h2>
+          <p className="text-sm">Save a baseline, edit the profile above, then compare. Changes are model sensitivity estimates, not causal effects.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={analysisBusy} className="border rounded px-3 py-2" onClick={()=>analyze('explain')}>Explain current profile</button>
+            <button type="button" disabled={analysisBusy} className="border rounded px-3 py-2" onClick={()=>{setBaseline({...simForm});setComparison(null);setAnalysisStatus('Baseline saved. Edit the profile before comparing.');}}>Save baseline</button>
+            <button type="button" disabled={!baseline || analysisBusy} className="border rounded px-3 py-2 disabled:opacity-50" onClick={()=>analyze('scenario')}>Compare with baseline</button>
+          </div>
+          <p role="status">{analysisStatus}</p>
+          {baseline && <p className="text-xs">Saved baseline: {baseline.Contract}, {baseline.tenure} months, ${baseline.MonthlyCharges}/month.</p>}
+          {analysis && <div className="space-y-2"><p>Logistic regression: {(analysis.probability*100).toFixed(1)}% churn probability. Submitted contract: {analysis.profile.Contract}.</p><p className="text-xs">Largest absolute contributions to log-odds (not percentage points).</p>{[...analysis.contributions].sort((a,b)=>Math.abs(b.log_odds)-Math.abs(a.log_odds)).slice(0,8).map(c=><div key={c.feature}><div className="flex justify-between text-xs gap-2"><span>{c.feature}</span><span>{c.log_odds.toFixed(3)}</span></div><div className="h-2 bg-slate-100 rounded"><div className={c.log_odds>=0?'h-2 bg-rose-600 rounded':'h-2 bg-teal-600 rounded'} style={{width:Math.min(100,Math.abs(c.log_odds)/Math.max(...analysis.contributions.map(x=>Math.abs(x.log_odds)),0.001)*100)+'%'}}/></div></div>)}</div>}
+          {comparison && <div className="space-y-2">{['logistic','knn'].map(k=><p key={k}>{k === 'logistic'?'Logistic regression':'KNN'}: {(comparison.baseline[k]*100).toFixed(1)}% → {(comparison.alternative[k]*100).toFixed(1)}% ({(comparison.delta[k]*100).toFixed(1)} percentage points)</p>)}</div>}
+        </section>}
         {activeTab === 'dataset' && <DatasetAnalytics />}
         {/* TAB 5: DATASET EXPLORER */}
         {activeTab === 'dataset' && (
@@ -1045,4 +943,24 @@ function DatasetAnalytics() {
     {data && <><p className="font-medium">{data.summary.customers.toLocaleString()} of {data.dataset_customers.toLocaleString()} customers · {data.summary.churned.toLocaleString()} churned · {rate(data.summary)} observed churn</p>
     {Object.entries(data.segments).map(([name,rows])=><div key={name} className="overflow-x-auto"><h3 className="font-medium">{name}</h3><table className="w-full text-sm text-left"><thead><tr><th>Segment</th><th>Customers</th><th>Churned</th><th>Observed churn</th></tr></thead><tbody>{rows.map(s=><tr key={s.segment} className="border-t"><td className="py-2">{s.segment}</td><td>{s.customers}</td><td>{s.churned}</td><td>{rate(s)}</td></tr>)}</tbody></table></div>)}</>}
   </section>;
+}
+
+function TrainedMetrics() {
+  const [metrics,setMetrics] = useState<Record<string,Record<string,number>>|null>(null);
+  const [status,setStatus] = useState('Load held-out performance from the deployed training pipeline.');
+  const [busy,setBusy] = useState(false);
+  async function load() {
+    setBusy(true);setStatus('Loading trained metrics…');setMetrics(null);
+    try {
+      const base = (import.meta as ImportMeta & {env: Record<string,string | undefined>}).env.VITE_ML_API_URL || '/ml-api';
+      const response = await fetch(base+'/metrics');
+      if(!response.ok) throw new Error('Metrics unavailable');
+      const data = await response.json();
+      const names=['accuracy','precision','recall','f1','roc_auc'];
+      if(!['logistic','knn'].every(k=>names.every(n=>Number.isFinite(data.models?.[k]?.[n]) && data.models[k][n]>=0 && data.models[k][n]<=1))) throw new Error('Invalid metrics');
+      setMetrics(data.models);setStatus('Stratified 80/20 holdout · seed 42 · preprocessing fitted on training data only.');
+    } catch {setStatus('Trained metrics unavailable. Historical metrics below are separate.');}
+    finally {setBusy(false);}
+  }
+  return <section className="bg-white border border-[#d7e0e6] rounded-xl p-5 space-y-3"><div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">Current trained model performance</h2><button className="border rounded px-3 py-2" onClick={load} disabled={busy}>Load trained metrics</button></div><p role="status" className="text-sm text-[#526575]">{status}</p>{metrics && <div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr><th>Metric</th><th>Logistic regression</th><th>KNN</th></tr></thead><tbody>{[['accuracy','Accuracy'],['precision','Precision'],['recall','Recall'],['f1','F1'],['roc_auc','ROC AUC']].map(([key,label])=><tr key={key} className="border-t"><th className="py-2">{label}</th><td>{(metrics.logistic[key]*100).toFixed(2)}%</td><td>{(metrics.knn[key]*100).toFixed(2)}%</td></tr>)}</tbody></table></div>}</section>;
 }

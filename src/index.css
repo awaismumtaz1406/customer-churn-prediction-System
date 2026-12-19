@@ -18,3 +18,5 @@
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #087e78;outline-offset:3px}
 @media(max-width:800px){.workspace-shell{grid-template-columns:1fr}.workspace-nav{position:static;height:auto;padding:16px;gap:12px}.workspace-nav nav{display:flex;flex-wrap:wrap}.workspace-nav button{padding:8px;font-size:12px}.nav-note{display:none}.workspace-header{padding:20px;align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+.risk-result{border-top:1px solid #d7e0e6;padding-top:16px;display:grid;gap:12px}.risk-result p{font-size:13px;color:#526575}.risk-track{height:12px;border-radius:20px;background:#e4eaee;position:relative}.risk-track div{height:100%;border-radius:20px;transition:width .25s}.risk-track span{position:absolute;height:20px;width:2px;top:-4px;background:#172b3a}.workspace-body main{min-width:0}button:disabled{opacity:.55;cursor:not-allowed}table{max-width:100%}

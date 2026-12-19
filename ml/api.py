@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 import os
+from threading import Lock
 from typing import Literal
 from fastapi import FastAPI, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,8 +21,17 @@ class Profile(BaseModel):
     Partner: Literal["Yes", "No"]
     Dependents: Literal["Yes", "No"]
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
+_model_lock = Lock()
+
+def initialize(app: FastAPI):
+    if getattr(app.state, 'models', None) is not None:
+        return
+    with _model_lock:
+        if getattr(app.state, 'models', None) is not None:
+            return
+        _load_state(app)
+
+def _load_state(app: FastAPI):
     root = Path(__file__).resolve().parents[1]
     filename = "WA_Fn-UseC_-Telco-Customer-Churn.csv"
     default = root / filename
@@ -29,11 +39,33 @@ async def lifespan(app: FastAPI):
         default = root / "public" / filename
     import pandas as pd
     dataset = Path(os.environ.get("CHURN_DATASET", str(default)))
-    app.state.models, app.state.metrics = train(dataset)
+    models, metrics = train(dataset)
     app.state.customers = pd.read_csv(dataset)
+    app.state.metrics = metrics
+    app.state.models = models
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    initialize(app)
     yield
 
 app = FastAPI(title="RetainIQ inference", lifespan=lifespan)
+
+@app.middleware("http")
+async def route_and_initialize(request: Request, call_next):
+    # Vercel may preserve the public URL or deliver the rewritten function URL.
+    from starlette.concurrency import run_in_threadpool
+    path = request.scope["path"]
+    routes = {"health", "metrics", "predict", "explain", "scenario", "analytics"}
+    endpoint = path.removeprefix("/ml-api/") if path.startswith("/ml-api/") else None
+    if path in {"/api/ml", "/api/ml.py"}:
+        endpoint = request.query_params.get("__route")
+    if endpoint in routes:
+        request.scope["path"] = "/" + endpoint
+        request.scope["raw_path"] = request.scope["path"].encode()
+    if request.scope["path"].lstrip("/") in routes:
+        await run_in_threadpool(initialize, request.app)
+    return await call_next(request)
 
 @app.get("/health")
 def health(request: Request):

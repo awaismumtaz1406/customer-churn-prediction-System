@@ -51,3 +51,7 @@ Next: inspect branch and CI configuration, establish build checks, implement rea
 - PR #1 open and mergeable before changes; CI #40 (50205605771) passed for dacb54be6f86c4876eb5554c74b732bf06118aa9.
 - d2fbc0c70adf0fae7c2b64ae598f932e5100751d connects full dataset analytics to Customers with contract, internet and observed churn filters, segment tables, empty-rate handling and explicit API failure state. Bundled directory labeled as sample.
 - CI observation for UI commit: []. Browser verification and production API routing outstanding; 0/5 fully verified. No merge or deployment.
+
+## Release candidate checkpoint (2026-12-19)
+- Added Vercel Python entrypoint and public API routing, lazy serverless-safe initialization, local proxy, trained-only prediction workflow, threshold control, metrics display and routing tests.
+- Release candidate still requires green CI, preview API smoke tests, authorized merge and production verification. Do not mark the milestones verified until evidence is collected.

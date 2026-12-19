@@ -61,3 +61,18 @@ def test_dataset_analytics():
         assert filtered["summary"]["churned"] == len(expected)
         assert filtered["summary"]["observed_churn_rate"] == (1.0 if len(expected) else None)
         assert client.get("/analytics", params={"contract": "invalid"}).status_code == 422
+
+
+def test_vercel_entrypoint_and_rewrites():
+    from api.ml import app as deployed_app
+    # No lifespan context: serverless invocation initializes lazily.
+    client = TestClient(deployed_app)
+    assert client.get("/ml-api/health").json()["ready"] is True
+    assert client.get("/api/ml", params={"__route": "health"}).json()["ready"] is True
+    result = client.post("/api/ml", params={"__route": "predict"}, json=PROFILE)
+    assert result.status_code == 200
+    assert set(result.json()["probabilities"]) == {"logistic", "knn"}
+    filtered = client.get("/api/ml", params={"__route": "analytics", "contract": "Two year"})
+    assert filtered.status_code == 200
+    assert [s["segment"] for s in filtered.json()["segments"]["Contract"]] == ["Two year"]
+    assert client.get("/ml-api/unknown").status_code == 404

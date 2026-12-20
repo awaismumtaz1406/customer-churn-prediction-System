@@ -1,5 +1,7 @@
 """Browser acceptance against an actual API, not mocked responses."""
 import os
+import json
+from urllib.error import HTTPError, URLError
 import time
 from urllib.request import Request, urlopen
 from playwright.sync_api import sync_playwright, expect
@@ -8,15 +10,30 @@ BASE = os.environ.get("SMOKE_URL", "http://localhost:3000").rstrip("/")
 headers = {}
 if os.environ.get('VERCEL_AUTOMATION_BYPASS_SECRET'):
     headers['x-vercel-protection-bypass'] = os.environ['VERCEL_AUTOMATION_BYPASS_SECRET']
-for _ in range(90):
+last = "no response"
+for attempt in range(90):
     try:
-        with urlopen(Request(BASE + "/ml-api/health", headers=headers), timeout=5) as response:
-            if b'"ready":true' in response.read().replace(b" ", b""):
-                break
-    except Exception:
-        time.sleep(1)
+        with urlopen(Request(BASE + "/ml-api/health", headers=headers), timeout=10) as response:
+            try:
+                payload = json.loads(response.read())
+                if isinstance(payload, dict) and payload.get("ready") is True:
+                    break
+                last = "HTTP 200: health JSON not ready"
+            except ValueError:
+                last = "HTTP 200: response is not JSON"
+    except HTTPError as exc:
+        last = f"HTTP {exc.code}"
+        if exc.code in (401, 403):
+            raise RuntimeError(
+                f"Preview access rejected ({last}); bypass secret configured: {bool(headers)}"
+            ) from None
+    except (URLError, TimeoutError, OSError) as exc:
+        last = type(exc).__name__
+    if attempt % 10 == 0:
+        print(f"API readiness attempt {attempt + 1}: {last}", flush=True)
+    time.sleep(2)
 else:
-    raise RuntimeError("API did not become ready")
+    raise RuntimeError(f"API did not become ready: {last}; bypass secret configured: {bool(headers)}")
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(headless=True)

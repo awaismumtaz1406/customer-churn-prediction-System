@@ -78,3 +78,8 @@ Next: inspect branch and CI configuration, establish build checks, implement rea
 - PR #1 remains open and mergeable at 75a43ec1517b315aa1e4355cd5fbd7ddd3422f69; CI run 50594302084 completed successfully (frontend, backend and browser workflow configured). Vercel preview dpl_GPQYqehocMBUHirsnxTrX7sVXGcn is READY for that SHA.
 - Fresh live GET checks returned HTTP 200 for /ml-api/health (ready=true), /ml-api/metrics (stratified 80/20 seed 42, logistic accuracy 0.7977288857, KNN 0.7764371895), and /ml-api/analytics (7043 customers, 1869 churned, observed rate 0.2653698708).
 - Live POST prediction/explanation/scenario and deployed browser checks remain outstanding: available authenticated fetch is GET-only; direct runner DNS resolution failed. Production large-function compatibility remains unverified. No merge, manual deployment or production changes. Full milestone acceptance remains pending; next verify deployed POST/browser and production configuration before release.
+
+## 2026-12-21 deployed acceptance checkpoint
+- PR #1 open and mergeable at ed6319e before changes. Push CI 50660374587 failed deployed acceptance; PR CI 50660379515 succeeded. Prior readiness failure did not identify the HTTP status.
+- 729dac44ca2a61b4c19fb61504e0169e69301b81 adds bounded readiness diagnostics, JSON parsing, immediate authentication failure reporting and secret-presence-only reporting. No checks removed. CI observation: [{"id":50673449508,"status":"queued","conclusion":null}].
+- Next: inspect new deployed job diagnostics; verify preview credential provisioning and production bundle compatibility. No merge or manual deployment; full milestone acceptance pending.

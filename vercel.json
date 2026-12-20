@@ -6,7 +6,7 @@
     "api/ml.py": {
       "includeFiles": "{ml/**,public/WA_Fn-UseC_-Telco-Customer-Churn.csv}",
       "maxDuration": 60,
-      "excludeFiles": "{node_modules/**,dist/**,src/**,tests/**,.github/**,.git/**,.venv/**,public/**/*.png,public/**/*.jpg,public/**/*.svg,**/*.ipynb,**/__pycache__/**,**/site-packages/pandas/tests/**,**/site-packages/scipy/**/tests/**,**/site-packages/numpy/**/tests/**,**/site-packages/sklearn/**/tests/**,_vendor/pandas/tests/**,_vendor/scipy/**/tests/**,_vendor/numpy/**/tests/**,_vendor/sklearn/**/tests/**}"
+      "excludeFiles": "{node_modules/**,dist/**,src/**,tests/**,.github/**,.git/**,.venv/**,public/**/*.{png,jpg,svg},**/*.ipynb,**/__pycache__/**,**/{pandas,scipy,numpy,sklearn}/**/tests/**}"
     }
   },
   "rewrites": [

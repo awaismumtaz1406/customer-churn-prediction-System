@@ -64,3 +64,8 @@ Next: inspect branch and CI configuration, establish build checks, implement rea
 - PR #1 open and mergeable; CI run 50521306281 completed successfully for 1c2604bc84dc03bfdd64216d50c232fb04699a5b. Vercel preview dpl_98hZapSPDLw9Lx7395nWWqXysgwc remains ERROR; previous log checkpoint reported 519.70 MB against 500 MB limit.
 - c4962afa6312df6e0306bb30458ed5ae7ffecd53 adds targeted exclusions for installed scientific library test suites. Runtime dependencies and model implementation unchanged. Effectiveness of dependency glob exclusions is not yet verified.
 - Next: verify new head CI and preview; smoke test API before merge. Production unchanged; full release acceptance pending.
+
+## 2026-12-20 large function preview checkpoint
+- PR #1 open and mergeable at 1645a99a8852aa4936acabb1b79e8e88e3ba2525; CI run 50562439880 completed successfully. Latest Vercel preview dpl_3cZWtjFR77fKkQ6f8w8QghB5yXmc remains ERROR.
+- Created VERCEL_SUPPORT_LARGE_FUNCTIONS=1 scoped to Preview and feature/retainiq-redesign only. Vercel documents a 5 GB beta limit with Fluid compute and Active CPU; project-specific eligibility and runtime behavior remain unverified. See https://vercel.com/docs/functions/limitations.
+- This commit requests a normal Git-integrated preview; no manual deployment or production configuration change. Verify new head CI, preview build and real API smoke tests before merge. If successful, production configuration must be assessed before release; preview-only opt-in does not apply to main. Full milestone acceptance remains pending.

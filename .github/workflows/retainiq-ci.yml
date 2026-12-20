@@ -47,3 +47,50 @@ jobs:
           python -m uvicorn ml.api:app --port 8000 > /tmp/retainiq-api.log 2>&1 &
           npm run start > /tmp/retainiq-ui.log 2>&1 &
           python tests/browser_smoke.py
+
+  deployed-browser:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/retainiq-redesign'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Resolve exact commit preview
+        id: preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess, time
+          from urllib.parse import urlparse
+          repo, sha = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"]
+          def api(path):
+              return json.loads(subprocess.check_output(["gh", "api", path]))
+          for attempt in range(90):
+              for d in api(f"repos/{repo}/deployments?sha={sha}&per_page=100"):
+                  if d.get("creator", {}).get("login") != "vercel[bot]":
+                      continue
+                  for s in api(f"repos/{repo}/deployments/{d['id']}/statuses")[:1]:
+                      if s["state"] != "success":
+                          continue
+                      url = s.get("environment_url", "")
+                      p = urlparse(url)
+                      if p.scheme == "https" and p.hostname and p.hostname.startswith("customer-churn-prediction-system-") and p.hostname.endswith("-awais-mumtaz.vercel.app") and not p.username and not p.password and not p.port:
+                          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                              print("url=" + url, file=out)
+                          raise SystemExit(0)
+              time.sleep(10)
+          raise SystemExit("No successful exact-commit Vercel preview found")
+          PY
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Verify deployed browser and real API
+        env:
+          SMOKE_URL: ${{ steps.preview.outputs.url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: python tests/browser_smoke.py

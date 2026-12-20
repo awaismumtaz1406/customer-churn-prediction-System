@@ -1,13 +1,16 @@
 """Browser acceptance against an actual API, not mocked responses."""
 import os
 import time
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from playwright.sync_api import sync_playwright, expect
 
 BASE = os.environ.get("SMOKE_URL", "http://localhost:3000").rstrip("/")
+headers = {}
+if os.environ.get('VERCEL_AUTOMATION_BYPASS_SECRET'):
+    headers['x-vercel-protection-bypass'] = os.environ['VERCEL_AUTOMATION_BYPASS_SECRET']
 for _ in range(90):
     try:
-        with urlopen(BASE + "/ml-api/health", timeout=5) as response:
+        with urlopen(Request(BASE + "/ml-api/health", headers=headers), timeout=5) as response:
             if b'"ready":true' in response.read().replace(b" ", b""):
                 break
     except Exception:
@@ -17,7 +20,7 @@ else:
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(headless=True)
-    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page = browser.new_page(extra_http_headers=headers, viewport={"width": 1440, "height": 900})
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.goto(BASE)

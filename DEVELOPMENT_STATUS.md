@@ -69,3 +69,7 @@ Next: inspect branch and CI configuration, establish build checks, implement rea
 - PR #1 open and mergeable at 1645a99a8852aa4936acabb1b79e8e88e3ba2525; CI run 50562439880 completed successfully. Latest Vercel preview dpl_3cZWtjFR77fKkQ6f8w8QghB5yXmc remains ERROR.
 - Created VERCEL_SUPPORT_LARGE_FUNCTIONS=1 scoped to Preview and feature/retainiq-redesign only. Vercel documents a 5 GB beta limit with Fluid compute and Active CPU; project-specific eligibility and runtime behavior remain unverified. See https://vercel.com/docs/functions/limitations.
 - This commit requests a normal Git-integrated preview; no manual deployment or production configuration change. Verify new head CI, preview build and real API smoke tests before merge. If successful, production configuration must be assessed before release; preview-only opt-in does not apply to main. Full milestone acceptance remains pending.
+
+## 2026-12-20 configuration schema checkpoint
+- CI 50588713932 succeeded for 2403196c38f77176803f795ac2c658ea15fbb802; PR #1 open and mergeable. Vercel deployment dpl_AG91UxrzmF8ThdYeykG2JYQAPv8i metadata reports schema validation failure: functions.api/ml.py.excludeFiles exceeds 256 characters. Empty build events are consistent with rejection before build.
+- 13234c11d342c8f8eed52dcee8c070eaa32d3719 compresses the glob to 168 characters, retaining dataset inclusion and runtime dependencies. New CI and automatic preview pending verification; bundle size and large-function eligibility remain unverified. No merge or manual deployment.

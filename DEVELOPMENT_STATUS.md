@@ -83,3 +83,8 @@ Next: inspect branch and CI configuration, establish build checks, implement rea
 - PR #1 open and mergeable at ed6319e before changes. Push CI 50660374587 failed deployed acceptance; PR CI 50660379515 succeeded. Prior readiness failure did not identify the HTTP status.
 - 729dac44ca2a61b4c19fb61504e0169e69301b81 adds bounded readiness diagnostics, JSON parsing, immediate authentication failure reporting and secret-presence-only reporting. No checks removed. CI observation: [{"id":50673449508,"status":"queued","conclusion":null}].
 - Next: inspect new deployed job diagnostics; verify preview credential provisioning and production bundle compatibility. No merge or manual deployment; full milestone acceptance pending.
+
+## 2026-12-21 preview access checkpoint
+- Head 78122da08876ba7a3fe8c1f0b3e5de6090819651: push CI 50673460827 failed deployed-browser; frontend, backend and local browser passed. PR CI 50673465129 passed. PR #1 remains open and mergeable.
+- Deployed readiness repeatedly returned HTTP 200 with non-JSON content; runner explicitly reported bypass secret configured: False. This is consistent with a protected preview login redirect, but routing failure is not ruled out. Workflow expects repository Actions secret VERCEL_AUTOMATION_BYPASS_SECRET. Configure authorized preview access without disabling protection, then rerun exact-commit checks. See https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation.
+- Production bundle compatibility and deployed acceptance remain unverified. No merge or manual deployment; 0/5 fully accepted.

@@ -59,3 +59,8 @@ Next: inspect branch and CI configuration, establish build checks, implement rea
 ## 2026-12-19 bundle optimization checkpoint
 - CI run 50508827385 succeeded on 1da1da34e76778e0481c5a87f0b56e5957169475; PR #1 open and mergeable. Vercel preview dpl_3HLtZT5h7EZC4sTLQ4sJtCgHE45o reports ERROR.
 - Separate test dependencies and exclude frontend artifacts from Python function bundle; preserve CSV and model code. New CI and preview verification pending. Production unchanged. Full milestone acceptance remains pending release verification.
+
+## 2026-12-20 deployment checkpoint
+- PR #1 open and mergeable; CI run 50521306281 completed successfully for 1c2604bc84dc03bfdd64216d50c232fb04699a5b. Vercel preview dpl_98hZapSPDLw9Lx7395nWWqXysgwc remains ERROR; previous log checkpoint reported 519.70 MB against 500 MB limit.
+- c4962afa6312df6e0306bb30458ed5ae7ffecd53 adds targeted exclusions for installed scientific library test suites. Runtime dependencies and model implementation unchanged. Effectiveness of dependency glob exclusions is not yet verified.
+- Next: verify new head CI and preview; smoke test API before merge. Production unchanged; full release acceptance pending.

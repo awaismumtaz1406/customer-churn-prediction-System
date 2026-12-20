@@ -73,3 +73,8 @@ Next: inspect branch and CI configuration, establish build checks, implement rea
 ## 2026-12-20 configuration schema checkpoint
 - CI 50588713932 succeeded for 2403196c38f77176803f795ac2c658ea15fbb802; PR #1 open and mergeable. Vercel deployment dpl_AG91UxrzmF8ThdYeykG2JYQAPv8i metadata reports schema validation failure: functions.api/ml.py.excludeFiles exceeds 256 characters. Empty build events are consistent with rejection before build.
 - 13234c11d342c8f8eed52dcee8c070eaa32d3719 compresses the glob to 168 characters, retaining dataset inclusion and runtime dependencies. New CI and automatic preview pending verification; bundle size and large-function eligibility remain unverified. No merge or manual deployment.
+
+## 2026-12-20 preview runtime checkpoint
+- PR #1 remains open and mergeable at 75a43ec1517b315aa1e4355cd5fbd7ddd3422f69; CI run 50594302084 completed successfully (frontend, backend and browser workflow configured). Vercel preview dpl_GPQYqehocMBUHirsnxTrX7sVXGcn is READY for that SHA.
+- Fresh live GET checks returned HTTP 200 for /ml-api/health (ready=true), /ml-api/metrics (stratified 80/20 seed 42, logistic accuracy 0.7977288857, KNN 0.7764371895), and /ml-api/analytics (7043 customers, 1869 churned, observed rate 0.2653698708).
+- Live POST prediction/explanation/scenario and deployed browser checks remain outstanding: available authenticated fetch is GET-only; direct runner DNS resolution failed. Production large-function compatibility remains unverified. No merge, manual deployment or production changes. Full milestone acceptance remains pending; next verify deployed POST/browser and production configuration before release.

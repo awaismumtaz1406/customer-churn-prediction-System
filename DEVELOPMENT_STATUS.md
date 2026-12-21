@@ -1,18 +1,26 @@
 # RetainIQ delivery tracker
 
-Verified milestones: 0/5 (0%). Initial UI commits exist but build and visual checks remain outstanding.
+Verified release milestones: **5/5 (100% of the agreed scope)** as of 2026-12-21.
 
-| Milestone | Status | Acceptance criteria |
+| Milestone | Status | Evidence |
 |---|---|---|
-| UI redesign | In progress | Responsive navigation, preserved workflows, browser smoke tests |
-| ML inference | Pending | Train-only preprocessing, validated API, real probabilities, integration tests |
-| Customer analytics | Pending | Full dataset filters, segment metrics, accurate labels |
-| Explainability | Pending | Model-derived contributions, scenario comparison, threshold analysis |
-| Quality and delivery | Pending | Unit/integration/E2E tests, green CI, docs, authorized merge, production smoke checks |
+| UI redesign | Verified | Responsive five-workspace navigation and production browser smoke |
+| ML inference | Verified | Validated API, train-only preprocessing, real predictions and backend tests |
+| Customer analytics | Verified | Live full-dataset aggregates, filtered segments and browser workflow |
+| Explainability | Verified | Signed logistic contributions, baseline comparison and threshold control |
+| Quality and delivery | Verified | All four CI jobs green, PR #1 merged, production READY and smoke passed |
 
-Latest known UI commit: 6b7923410b1f108367401c4f3eb2d300427f193f. No verified test or deployment result yet.
+## Production release
 
-Next: inspect branch and CI configuration, establish build checks, implement real inference and connect UI. Preserve attribution and historical metrics labels. Authentication and database CRUD are not requirements of this read-only research application unless separately approved.
+- Merge commit: 96e932a1a7e20a6c7f279105d1c287adce216777.
+- Original production URL: https://customer-churn-prediction-system-sage.vercel.app/
+- Vercel deployment dpl_8eQnAZRgzY9p7fG6xe1uQPx9jRMn: READY. Production large-function support enabled to accommodate scientific Python dependencies (beta).
+- GitHub Actions run 50857774566: frontend lint/build, backend integration, local browser and deployed-browser jobs all succeeded. Deployed-browser log explicitly reports the original production URL and “RetainIQ browser smoke passed”.
+- Independent production GET checks returned HTTP 200: health ready=true, metrics, and two-year-contract analytics (1,695 records, 48 observed churns). Full dataset size is 7,043.
+- Protected preview automation was skipped without a repository bypass secret; preview authentication remains enabled. The public production browser acceptance was executed and passed.
+- Scope: read-only educational/research application, no authentication or database CRUD promised; sample directory distinguished from full aggregate analytics. Legacy attribution preserved. Model estimates and scenario deltas are not causal or guaranteed.
+
+## Historical development checkpoints
 
 ## 2026-12-17 CI checkpoint
 - Existing PR #1 is open; canonical workflow is `.github/workflows/retainiq-ci.yml`.

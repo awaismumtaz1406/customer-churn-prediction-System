@@ -49,7 +49,9 @@ jobs:
           python tests/browser_smoke.py
 
   deployed-browser:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/retainiq-redesign'
+    if: github.event_name == 'push'
+    env:
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -60,7 +62,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Resolve exact commit preview
+      - name: Report preview access requirement
+        if: github.ref != 'refs/heads/main' && env.VERCEL_AUTOMATION_BYPASS_SECRET == ''
+        run: echo '::notice::Protected preview acceptance skipped because no automation bypass secret is configured. Production acceptance remains required.'
+      - name: Resolve exact commit deployment
+        if: github.ref == 'refs/heads/main' || env.VERCEL_AUTOMATION_BYPASS_SECRET != ''
         id: preview
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,14 +88,17 @@ jobs:
                       p = urlparse(url)
                       if p.scheme == "https" and p.hostname and p.hostname.startswith("customer-churn-prediction-system-") and p.hostname.endswith("-awais-mumtaz.vercel.app") and not p.username and not p.password and not p.port:
                           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-                              print("url=" + url, file=out)
+                              print("url=" + ("https://customer-churn-prediction-system-sage.vercel.app" if os.environ["GITHUB_REF"] == "refs/heads/main" else url), file=out)
                           raise SystemExit(0)
               time.sleep(10)
-          raise SystemExit("No successful exact-commit Vercel preview found")
+          raise SystemExit("No successful exact-commit Vercel deployment found")
           PY
       - run: python -m pip install playwright==1.51.0
+        if: steps.preview.outputs.url != ''
       - run: python -m playwright install --with-deps chromium
+        if: steps.preview.outputs.url != ''
       - name: Verify deployed browser and real API
+        if: steps.preview.outputs.url != ''
         env:
           SMOKE_URL: ${{ steps.preview.outputs.url }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}

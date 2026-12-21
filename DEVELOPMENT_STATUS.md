@@ -88,3 +88,7 @@ Next: inspect branch and CI configuration, establish build checks, implement rea
 - Head 78122da08876ba7a3fe8c1f0b3e5de6090819651: push CI 50673460827 failed deployed-browser; frontend, backend and local browser passed. PR CI 50673465129 passed. PR #1 remains open and mergeable.
 - Deployed readiness repeatedly returned HTTP 200 with non-JSON content; runner explicitly reported bypass secret configured: False. This is consistent with a protected preview login redirect, but routing failure is not ruled out. Workflow expects repository Actions secret VERCEL_AUTOMATION_BYPASS_SECRET. Configure authorized preview access without disabling protection, then rerun exact-commit checks. See https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation.
 - Production bundle compatibility and deployed acceptance remain unverified. No merge or manual deployment; 0/5 fully accepted.
+
+## Release decision (2026-12-21)
+- Current feature PR CI 50679111585 passed frontend lint/build, backend and real local browser acceptance. Latest preview dpl_FByJ7B7fJJPQwATWp1c2uSAdxg2W READY; protected live health returned JSON ready=true.
+- User explicitly authorized release to the original production URL. Keep preview authentication enabled; report missing preview automation credentials and verify exact-commit production deployment with public browser/API acceptance on main. Production validation remains pending until completed.

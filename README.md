@@ -109,3 +109,37 @@ churn_project/
 
 **Kaggle:** [Telco Customer Churn](https://www.kaggle.com/datasets/blastchar/telco-customer-churn)  
 File: `WA_Fn-UseC_-Telco-Customer-Churn.csv`
+
+
+## RetainIQ web application
+
+The redesigned React/Vite workspace and FastAPI/scikit-learn inference service are separate from the historical research experiment described above. Live: https://customer-churn-prediction-system-sage.vercel.app/.
+
+### Local development
+
+Use Node.js 22+ and Python 3.12. In the first terminal:
+
+```sh
+python -m venv .venv
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn ml.api:app --port 8000
+```
+
+In another terminal:
+
+```sh
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. The Vite proxy forwards /ml-api to the local Python service. Vercel uses api/ml.py plus rewrites in vercel.json; the CSV is included in the function bundle. Each Python worker trains once on initialization (or first request if ASGI lifespan is unavailable), then reuses the fitted models. No API credentials, database or external AI service are required.
+
+### Current model and API
+
+- Stratified 80/20 holdout, seed 42. Numeric imputation/scaling and categorical imputation/one-hot encoding are fitted inside each training pipeline, then applied to held-out rows. The model uses the 11 editable features in Prediction Lab, not every feature in the original experiment. Logistic regression and k=11 KNN return model probabilities; the dashboard allows changing the decision threshold independently.
+- GET /ml-api/health, /ml-api/metrics, /ml-api/analytics. POST /ml-api/predict, /ml-api/explain, /ml-api/scenario. FastAPI validates requests. Local documentation is at http://localhost:8000/docs.
+- Explanations show additive logistic log-odds contributions. Scenario changes compare probabilities, not causal effects. Full dataset aggregates are historical observations; the customer directory is explicitly a bundled sample. Model estimates are not guaranteed outcomes, and this educational tool is not validated for consequential individual decisions.
+- Install test dependencies with `python -m pip install -r requirements-dev.txt`. Runtime dependencies are separate; Vercel excludes frontend build assets and tests from the Python function bundle while retaining the CSV.
+- Tests: npm run lint; npm run build; python -m pytest -q. CI also runs browser smoke tests against both actual services. The legacy research script and original attribution remain intact.

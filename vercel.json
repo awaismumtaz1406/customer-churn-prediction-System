@@ -1,0 +1,18 @@
+{
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/ml.py": {
+      "includeFiles": "{ml/**,public/WA_Fn-UseC_-Telco-Customer-Churn.csv}",
+      "maxDuration": 60,
+      "excludeFiles": "{node_modules/**,dist/**,src/**,tests/**,.github/**,.git/**,.venv/**,public/**/*.{png,jpg,svg},**/*.ipynb,**/__pycache__/**,**/{pandas,scipy,numpy,sklearn}/**/tests/**}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/ml-api/:endpoint",
+      "destination": "/api/ml?__route=:endpoint"
+    }
+  ]
+}

@@ -86,7 +86,9 @@ jobs:
                           continue
                       url = s.get("environment_url", "")
                       p = urlparse(url)
-                      if p.scheme == "https" and p.hostname and p.hostname.startswith("customer-churn-prediction-system-") and p.hostname.endswith("-awais-mumtaz.vercel.app") and not p.username and not p.password and not p.port:
+                      production = os.environ["GITHUB_REF"] == "refs/heads/main"
+                      expected_host = p.hostname and ((p.hostname.startswith("customer-churn-prediction-system-") and p.hostname.endswith("-awais-mumtaz.vercel.app")) or (production and p.hostname == "customer-churn-prediction-system-sage.vercel.app"))
+                      if p.scheme == "https" and expected_host and not p.username and not p.password and not p.port:
                           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
                               print("url=" + ("https://customer-churn-prediction-system-sage.vercel.app" if os.environ["GITHUB_REF"] == "refs/heads/main" else url), file=out)
                           raise SystemExit(0)
